@@ -6,6 +6,9 @@
 
 #include "config.h"
 #include "secrets.h"
+#if !DEV_INSECURE_TLS
+#include "telegram_root_ca.h"
+#endif
 
 namespace {
 
@@ -51,10 +54,8 @@ bool telegram_send_message(const String &text) {
   client.setTimeout(TELEGRAM_TIMEOUT_MS / 1000);
 #if DEV_INSECURE_TLS
   client.setInsecure();
-#elif defined(TELEGRAM_ROOT_CA)
-  client.setCACert(TELEGRAM_ROOT_CA);
 #else
-#error "Define TELEGRAM_ROOT_CA in secrets.h or set DEV_INSECURE_TLS=1 for dev"
+  client.setCACert(TELEGRAM_ROOT_CA);
 #endif
 
   HTTPClient http;

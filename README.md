@@ -14,6 +14,7 @@ Demo smart parcel box: a phone browser terminal, a cloud relay, and an ESP32 sec
 - **Phone terminal** — HTTPS page with live camera preview and keypad; posts PIN + frame to the relay.
 - **Admin dashboard** — stats, capture history, PIN rotate/revoke, lockout clear, 15-minute face-skip, and a gated/audited emergency open.
 - **Transport** — HTTPS long-poll with acks; no MQTT.
+- **Optional page host** — the ESP32 can serve the static terminal while the relay keeps `/api`, `/admin`, vision, and evidence. A named cloudflared tunnel path-routes one HTTPS origin; see `docs/cloudflared.example.yml` and the runbook.
 
 ## Quickstart
 
@@ -38,10 +39,15 @@ uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
 For the ESP32, copy `firmware/include/secrets.h.example` to `firmware/include/secrets.h`, fill in Wi-Fi/relay/Telegram values, then:
 
 ```bash
+# only needed after editing web/index.html, web/app.js, or web/style.css
+python scripts/build_web_assets.py
+
 pio run -d firmware
 pio run -d firmware -t upload
 pio device monitor -b 115200
 ```
+
+To host the terminal on the ESP32, use a named cloudflared tunnel with the routing in `docs/cloudflared.example.yml`; `/api/*` and `/admin*` stay on the relay. Use the relay-hosted page if you only have a quick tunnel.
 
 ## Tests
 

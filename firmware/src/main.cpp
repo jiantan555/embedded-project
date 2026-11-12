@@ -6,6 +6,7 @@
 #include "pin_store.h"
 #include "protocol.h"
 #include "secrets.h"
+#include "web_server.h"
 
 PinStore pinStore;
 Protocol protocol;
@@ -13,6 +14,7 @@ Protocol protocol;
 namespace {
 
 uint32_t nextWifiAttempt = 0;
+bool webStarted = false;
 
 void driveRelay(bool active) {
   const int level = RELAY_ACTIVE_LOW ? (active ? LOW : HIGH) : (active ? HIGH : LOW);
@@ -83,6 +85,8 @@ void setup() {
   Serial.printf("Smart parcel box %s\n", BOX_ID);
 
   if (connectWiFi()) {
+    web_server_start();
+    webStarted = true;
     syncTime();
   }
 
@@ -96,6 +100,10 @@ void loop() {
   // Keep trying to reconnect, but never skip protocol.tick(): the actuation
   // cutoff must run even while Wi-Fi is down.
   ensureWiFi();
+  if (!webStarted && WiFi.status() == WL_CONNECTED) {
+    web_server_start();
+    webStarted = true;
+  }
   protocol.tick();
   delay(10);
 }

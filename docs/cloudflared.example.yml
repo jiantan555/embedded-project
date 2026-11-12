@@ -1,0 +1,42 @@
+# Named Cloudflare Tunnel for the ESP32-hosted terminal.
+#
+# One HTTPS origin, path-routed to two services:
+#   /, /app.js, /style.css       -> ESP32 static page (plain HTTP on the LAN)
+#   /api/*, /admin*, /healthz    -> FastAPI relay
+#
+# The ESP32 never receives or forwards image bytes. The phone posts the frame
+# to /api/v1/unlock-request, which the tunnel routes to the relay.
+#
+# Setup:
+#   cloudflared tunnel create smartbox
+#   cloudflared tunnel route dns smartbox box.example.com
+#   cp docs/cloudflared.example.yml ~/.cloudflared/config.yml   # edit values
+#   cloudflared tunnel run smartbox
+#
+# The ESP32 must have a DHCP reservation; replace 192.168.1.50 below.
+# A quick tunnel (cloudflared tunnel --url ...) does NOT support path routing;
+# use the relay-hosted page if you only have a quick tunnel.
+
+tunnel: smartbox
+credentials-file: /home/you/.cloudflared/00000000-0000-0000-0000-000000000000.json
+
+ingress:
+  # The API also covers /api/v1/admin/*, including evidence images.
+  - hostname: box.example.com
+    path: ^/api/.*
+    service: http://localhost:8000
+
+  # Admin page and its /admin.js, /admin.css assets stay on the relay.
+  - hostname: box.example.com
+    path: ^/admin.*
+    service: http://localhost:8000
+
+  - hostname: box.example.com
+    path: ^/healthz$
+    service: http://localhost:8000
+
+  # Everything else is the static phone terminal on the board.
+  - hostname: box.example.com
+    service: http://192.168.1.50:80
+
+  - service: http_status:404

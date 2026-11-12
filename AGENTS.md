@@ -11,9 +11,9 @@ If the plan and the code disagree, the plan wins; fix the code or update the pla
 
 ## Project snapshot
 
-A demo **smart parcel box**. The **ESP32 is the security core**: it generates and hashes the rotating delivery PIN, stores it in NVS, validates it locally, enforces attempts/lockout/expiry/single-use, sends the PIN to the owner over Telegram, and actuates the lock. A cloud **relay** serves the HTTPS phone page (camera requirement), performs face-*presence* detection via a cloud vision API, and carries owner photo alerts. Phone ↔ board messaging is HTTPS long-poll with acks. No MQTT. An **admin dashboard** at `/admin` adds stats, capture history, and gated recovery controls (plan §16).
+A demo **smart parcel box**. The **ESP32 is the security core**: it generates and hashes the rotating delivery PIN, stores it in NVS, validates it locally, enforces attempts/lockout/expiry/single-use, sends the PIN to the owner over Telegram, and actuates the lock. A cloud **relay** serves the HTTPS API, performs face-*presence* detection via a cloud vision API, stores evidence, carries owner photo alerts, and hosts the admin dashboard. The ESP32 can optionally serve the static phone terminal behind a TLS-terminating named tunnel (plan D10); the relay keeps `/api`, `/admin`, vision, and evidence. Phone ↔ board messaging is HTTPS long-poll with acks. No MQTT. An **admin dashboard** at `/admin` adds stats, capture history, and gated recovery controls (plan §16).
 
-Status: **specification-first**. The repo currently contains the plan and this file; implementation lands per the plan's phases (§11).
+Status: **implementation in place**; hardware bench checks and real provider credentials remain per the runbook.
 
 ## Non-negotiable invariants (MUST)
 
@@ -26,7 +26,7 @@ Status: **specification-first**. The repo currently contains the plan and this f
 7. **Relay is safe at boot** (inactive level first) and honors `RELAY_ACTIVE_LOW`.
 8. **Every actuator command has a unique id.** Relay enforces TTL; board dedupes (ring buffer).
 9. **Auth:** device endpoints require `X-Device-Token`; admin requires the Telegram admin chat id or `ADMIN_TOKEN`. No public admin route.
-10. **Photos and vision stay on the relay.** The board sends text only. Do not add image handling to the firmware.
+10. **Photos and vision stay on the relay.** The board sends text only. The board may serve the static terminal page (D10) but must never accept, forward, or store image bytes. Do not add image handling to the firmware.
 11. **No MQTT.** Removed deliberately (D3).
 12. **Secrets live only in `.env` / `include/secrets.h`** (both gitignored). Commit the `.example` files only.
 13. **Break-glass is gated and audited.** `emergency_unlock` (bypasses PIN + camera) is off unless `ALLOW_EMERGENCY_OPEN=true`, requires an admin session + typed confirmation + reason, is rate-limited, logged, and alerted to Telegram. Normal `unlock` is only reachable through the relay's verified flow.
@@ -37,10 +37,10 @@ Status: **specification-first**. The repo currently contains the plan and this f
 ```
 backend/app/   FastAPI relay: main, config, api, admin, auth, evidence, service, timeutil, db, commands, vision, telegram
 backend/tests/ pytest
-firmware/      PlatformIO: main + pin_store + protocol + telegram_client
+firmware/      PlatformIO: main + pin_store + protocol + telegram_client + static web_server + CA headers
 web/           vanilla HTML/CSS/JS: courier terminal + admin dashboard, same-origin
-scripts/       fake_box.py (board simulator), issue_pin.sh
-docs/          runbook.md, demo-script.md
+scripts/       fake_box.py, build_web_assets.py, issue_pin.sh, revoke_pin.sh
+docs/          runbook.md, demo-script.md, cloudflared.example.yml
 ```
 
 ## Commands
@@ -60,6 +60,7 @@ pytest -q backend/tests
 cloudflared tunnel --url http://localhost:8000
 
 # Firmware
+python scripts/build_web_assets.py   # after editing web terminal assets
 pio run -d firmware
 pio run -d firmware -t upload
 pio device monitor -b 115200
@@ -102,6 +103,7 @@ python scripts/fake_box.py --box-id box01 --base-url http://localhost:8000
 - [ ] Duration still clamped on both sides.
 - [ ] Vision failure paths still fail closed.
 - [ ] New outbound HTTP has a timeout.
+- [ ] The ESP32 static host serves only whitelisted GET assets; no admin, image, or write endpoints.
 - [ ] No secret added to git.
 
 ## Testing & definition of done
@@ -109,7 +111,8 @@ python scripts/fake_box.py --box-id box01 --base-url http://localhost:8000
 - Unit tests for: command TTL/dedupe, ack idempotency, relay timeouts, vision mock branches, Telegram admin allowlist.
 - Board-semantics tests via `scripts/fake_box.py` (it must implement generate/hash/verify/attempts/lockout/expiry the same way the firmware does).
 - E2E without hardware: fake box + `VISION_MOCK` covering the plan's §8 failure matrix.
-- Firmware compiles clean; bench steps in the runbook (relay polarity, solenoid, safe boot, PBKDF2 timing) executed at least once.
+- `firmware/src/web_assets.h` must match `web/index.html`/`app.js`/`style.css`; run `python scripts/build_web_assets.py` after editing them (the test suite enforces this).
+- Firmware compiles clean; bench steps in the runbook (relay polarity, solenoid, safe boot, PBKDF2 timing, static page + camera via tunnel) executed at least once.
 - The demo script (plan §12) passes end to end, including offline, replay, power-cycle persistence, and expiry.
 - Docs updated if behavior changed.
 
@@ -120,11 +123,13 @@ python scripts/fake_box.py --box-id box01 --base-url http://localhost:8000
 - **Flyback diode:** 1N4007 or better across the solenoid, cathode to `+`, anode to `−`.
 - **Fail-secure:** power loss = locked. A cut during the unlock window re-locks early; intended.
 - **No camera, no PSRAM** on the DevKit V1: do not add image handling to the firmware.
+- **ESP32 static host:** read-only GET assets from PROGMEM; the camera page must be reached through an HTTPS tunnel, not the board's LAN IP.
 
 ## Ask before
 
 - Moving PIN authority back to the relay, or storing a PIN anywhere except board NVS.
 - Adding images, vision, or Telegram photo uploads to the firmware.
+- Adding dynamic, admin, or image endpoints to the ESP32 web server; it is a static asset host only.
 - Reintroducing MQTT, replacing long-poll, or splitting into multiple services.
 - Widening the duration clamp or relaxing any invariant above.
 - Adding dependencies that need accounts, billing, or a second cloud.

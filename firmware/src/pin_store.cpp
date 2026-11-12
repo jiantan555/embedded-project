@@ -26,12 +26,19 @@ bool derive(const String &pin, const uint8_t *salt, uint8_t *out) {
       PIN_HASH_LEN,
       out);
 #else
+  // ESP-IDF's mbedTLS 2.28 uses a context-based PBKDF2 API.
   const mbedtls_md_info_t *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
   if (md == nullptr) {
     return false;
   }
+  mbedtls_md_context_t ctx;
+  mbedtls_md_init(&ctx);
+  if (mbedtls_md_setup(&ctx, md, 1) != 0) {
+    mbedtls_md_free(&ctx);
+    return false;
+  }
   rc = mbedtls_pkcs5_pbkdf2_hmac(
-      md,
+      &ctx,
       reinterpret_cast<const unsigned char *>(pin.c_str()),
       pin.length(),
       salt,
@@ -39,6 +46,7 @@ bool derive(const String &pin, const uint8_t *salt, uint8_t *out) {
       PBKDF2_ITERATIONS,
       PIN_HASH_LEN,
       out);
+  mbedtls_md_free(&ctx);
 #endif
   return rc == 0;
 }

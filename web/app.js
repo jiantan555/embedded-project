@@ -54,6 +54,11 @@
   }
 
   async function startCamera() {
+    if (!window.isSecureContext) {
+      showCameraMessage("Camera needs HTTPS. Open the tunnel URL, not the board's LAN address.");
+      setStatus("Open this page through the HTTPS tunnel to use the camera.", "warn");
+      return;
+    }
     if (state.stream) {
       state.cameraReady = true;
       hideCameraMessage();
