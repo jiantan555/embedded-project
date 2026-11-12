@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>Parcel Box Admin</title>
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <main class="admin">
+    <section id="login-view" class="login-card">
+      <div class="login-mark"><span class="dot"></span></div>
+      <h1>Parcel box admin</h1>
+      <p class="muted">Sign in with the relay admin token. The token is exchanged for a short-lived session cookie and never stored in the browser.</p>
+      <form id="login-form">
+        <label for="token">Admin token</label>
+        <input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
+        <button type="submit" class="primary">Sign in</button>
+      </form>
+      <div id="login-error" class="error" role="alert"></div>
+      <a class="muted small" href="/">← Courier terminal</a>
+    </section>
+
+    <section id="dashboard-view" hidden>
+      <header class="admin-top">
+        <div>
+          <h1>Parcel box</h1>
+          <div class="muted small"><span id="box-id">—</span> · <a href="/">courier terminal</a></div>
+        </div>
+        <div class="top-actions">
+          <span id="online-pill" class="pill">checking…</span>
+          <button id="refresh" type="button" class="ghost">Refresh</button>
+          <button id="logout" type="button" class="ghost">Log out</button>
+        </div>
+      </header>
+
+      <section id="offline-note" class="offline-note" hidden>
+        Box offline — software controls cannot actuate it. Use the physical key.
+      </section>
+
+      <section id="status-strip" class="status-strip" aria-label="Box status"></section>
+
+      <section class="kpis" id="kpis" aria-label="Key statistics"></section>
+
+      <section class="card chart-card">
+        <div class="card-head">
+          <h2>Opens · last 14 days</h2>
+          <span class="muted small" id="chart-meta"></span>
+        </div>
+        <div id="chart" class="chart"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Controls</h2>
+          <span class="muted small" id="override-label"></span>
+        </div>
+        <div class="action-grid">
+          <button type="button" data-action="issue">Issue new PIN</button>
+          <button type="button" data-action="revoke">Revoke PIN</button>
+          <button type="button" data-action="clear-lockout">Clear lockout</button>
+          <button type="button" data-action="face-on">Skip face check · 15 min</button>
+          <button type="button" data-action="face-off">Re-enable face check</button>
+          <button type="button" data-action="emergency" class="danger">Emergency open</button>
+        </div>
+        <div id="action-result" class="action-result" role="status" aria-live="polite"></div>
+        <p class="muted small">The new PIN is generated on the board and sent to the admin Telegram chat. It is never shown here.</p>
+      </section>
+
+      <section class="tabs" role="tablist">
+        <button type="button" data-tab="captures" class="active" role="tab" aria-selected="true">Captures</button>
+        <button type="button" data-tab="events" role="tab" aria-selected="false">Events</button>
+      </section>
+
+      <section id="captures-panel" class="card">
+        <div class="filters">
+          <label class="muted small" for="capture-filter">Outcome</label>
+          <select id="capture-filter">
+            <option value="">All saved</option>
+            <option value="success">Unlocked</option>
+            <option value="no_face">No face</option>
+            <option value="vision_error">Vision error</option>
+            <option value="locked_out">Lockout</option>
+            <option value="box_offline">Box offline</option>
+            <option value="ack_failed">Ack failed</option>
+          </select>
+          <button id="captures-refresh" type="button" class="ghost small">Reload</button>
+        </div>
+        <div id="gallery" class="gallery"></div>
+        <div class="more-row"><button id="more-captures" type="button" class="ghost" hidden>Load more</button></div>
+      </section>
+
+      <section id="events-panel" class="card" hidden>
+        <div class="filters">
+          <label class="muted small" for="event-filter">Type</label>
+          <input id="event-filter" type="text" placeholder="filter type, e.g. unlock_success">
+          <button id="events-refresh" type="button" class="ghost small">Reload</button>
+        </div>
+        <div class="table-wrap">
+          <table id="events-table">
+            <thead><tr><th>Time</th><th>Type</th><th>Detail</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="more-row"><button id="more-events" type="button" class="ghost" hidden>Load more</button></div>
+      </section>
+
+      <footer class="privacy">
+        Captures are admin-only, served through an authenticated route, and pruned automatically. The relay stores no PIN material.
+      </footer>
+    </section>
+  </main>
+
+  <dialog id="emergency-dialog">
+    <h2>Emergency open</h2>
+    <p class="muted">This bypasses the PIN and camera for one actuation. It is rate-limited, logged, and alerted to Telegram. Use only for a real failure.</p>
+    <label for="emergency-reason">Reason</label>
+    <input id="emergency-reason" maxlength="200" placeholder="e.g. camera broken during demo">
+    <label for="emergency-confirm">Type <strong>OPEN</strong> to confirm</label>
+    <input id="emergency-confirm" autocomplete="off" placeholder="OPEN">
+    <div id="emergency-error" class="error" role="alert"></div>
+    <div class="dialog-actions">
+      <button id="emergency-cancel" type="button" class="ghost">Cancel</button>
+      <button id="emergency-submit" type="button" class="danger">Open now</button>
+    </div>
+  </dialog>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

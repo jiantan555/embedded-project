@@ -283,7 +283,7 @@ class VisionResult:
 - Sightengine `POST /1.0/check.json`, `models=faces`, multipart `media=(filename, bytes, mime)`, timeout 8 s, one retry.
 - Verify the live response shape before shipping.
 - `VISION_MOCK=off|face|no_face|error`.
-- Never log image bytes; `EVIDENCE_DIR` optional for security-alert snapshots.
+- Never log image bytes; evidence is persisted per `EVIDENCE_MODE` (default `success_and_security`) under `EVIDENCE_DIR`, admin-only, and pruned by `EVIDENCE_RETENTION_DAYS`.
 
 ### 5.5 Telegram (`telegram.py`)
 
@@ -326,7 +326,11 @@ Timestamps: Unix seconds UTC. IDs: `c_`/`r_` + uuid4 hex.
 | `COMMAND_TTL_S` | `60` | |
 | `UNLOCK_DEFAULT_MS` | `5000` | |
 | `UNLOCK_MIN_MS` / `UNLOCK_MAX_MS` | `1000` / `8000` | clamp |
-| `EVIDENCE_DIR` | `./evidence` | optional |
+| `EVIDENCE_MODE` | `success_and_security` | `off` / `all` / `success_and_security` |
+| `EVIDENCE_DIR` | `data/evidence` | admin-only captures |
+| `EVIDENCE_RETENTION_DAYS` / `EVIDENCE_MAX_MB` | `7` / `500` | retention |
+| `ALLOW_EMERGENCY_OPEN` | `false` | break-glass gate |
+| `DISPLAY_TZ` | server local | stats day/week bounds |
 
 ---
 
@@ -357,7 +361,7 @@ Timestamps: Unix seconds UTC. IDs: `c_`/`r_` + uuid4 hex.
 | Unlock duration | Clamped on relay **and** board; hardware fuse last. |
 | Vision failure | Fail closed; never equal to "face present". |
 | Secrets | `.env` / `secrets.h` only; `.example` committed. |
-| Images | Not persisted by default; optional evidence dir with retention. |
+| Images | Persisted per `EVIDENCE_MODE` (default `success_and_security`), admin-only, pruned by `EVIDENCE_RETENTION_DAYS`; served only through the authenticated evidence route. |
 | Logs | No PINs, tokens, image bytes, or Telegram URLs. |
 
 ### 7.2 Accepted demo limitations
@@ -398,6 +402,8 @@ backend/
     admin.py       # /admin API: stats, actions, evidence
     auth.py        # admin session + CSRF
     evidence.py    # capture persistence + retention
+    service.py     # box orchestration, courier flow, stats, alerts
+    timeutil.py    # display timezone, day/week bounds
     db.py          # aiosqlite, schema
     commands.py    # per-box queue, TTL, ack correlation
     vision.py      # cloud presence + mock

@@ -35,7 +35,7 @@ Status: **specification-first**. The repo currently contains the plan and this f
 ## Repo layout (target)
 
 ```
-backend/app/   FastAPI relay: main, config, api, admin, auth, evidence, db, commands, vision, telegram
+backend/app/   FastAPI relay: main, config, api, admin, auth, evidence, service, timeutil, db, commands, vision, telegram
 backend/tests/ pytest
 firmware/      PlatformIO: main + pin_store + protocol + telegram_client
 web/           vanilla HTML/CSS/JS: courier terminal + admin dashboard, same-origin
@@ -50,6 +50,8 @@ docs/          runbook.md, demo-script.md
 python -m venv .venv && . .venv/bin/activate
 pip install -r backend/requirements.txt
 uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
+# Admin dashboard: http://localhost:8000/admin (ADMIN_TOKEN)
+# Health: http://localhost:8000/healthz
 
 # Tests
 pytest -q backend/tests

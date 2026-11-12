@@ -24,3 +24,8 @@ firmware/.pio/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Local logs and cookies
+*.log
+cookies.txt
+*.tmp

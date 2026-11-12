@@ -1,0 +1,48 @@
+#pragma once
+
+#include <Arduino.h>
+
+#include "pin_store.h"
+
+// Handles relay long-polling, command dispatch, dedupe, actuation and acks.
+// The actuation window is a millis() state machine; no blocking delay() is
+// used while the solenoid is energised.
+class Protocol {
+ public:
+  void begin(PinStore *store);
+  void tick();
+
+ private:
+  enum class State { POLL, ACTUATE, ACK };
+
+  PinStore *store_ = nullptr;
+  State state_ = State::POLL;
+
+  // Actuation state
+  uint32_t actuation_start_ = 0;
+  uint32_t actuation_duration_ = 0;
+  String actuation_id_;
+
+  // Ack state
+  String ack_body_;
+  uint8_t ack_retries_ = 0;
+  uint32_t next_ack_ms_ = 0;
+
+  // Dedupe ring
+  String dedupe_[CMD_DEDUPE_SLOTS];
+  uint8_t dedupe_index_ = 0;
+
+  void poll();
+  void dispatch(const String &id, const String &type, const String &payload_json);
+  void startActuation(const String &id, int duration_ms);
+  void updateActuation();
+  void processAck();
+  void queueAck(const String &id, const char *status, const String &result_json);
+
+  bool postAck(const String &body);
+  int httpGet(const String &url, String &response);
+  int httpPostJson(const String &url, const String &body);
+
+  bool seen(const String &id) const;
+  void remember(const String &id);
+};
