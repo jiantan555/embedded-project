@@ -1,0 +1,5 @@
+I want a demo smart parcel box; this is the functionality:
+- have password that can change remotely via cloud
+- have phone as a mock up camera (I dont have other camera) capture pictures after password is filled, then communicating to the board through cloud
+- have AI detect face in the board and unlock the electronic lock when detect face
+- when it is unlocked, or password is tried repeatedly notify user using any messeging app
