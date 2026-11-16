@@ -38,6 +38,7 @@ Status: **implementation in place**; hardware bench checks and real provider cre
 backend/app/   FastAPI relay: main, config, api, admin, auth, evidence, service, timeutil, db, commands, vision, telegram
 backend/tests/ pytest
 firmware/      PlatformIO: main + pin_store + protocol + telegram_client + static web_server + CA headers
+               testbench_main.cpp + include/testbench_pins.h = bench-only device test image (ESP32-S3 N16R8, USB-JTAG)
 web/           vanilla HTML/CSS/JS: courier terminal + admin dashboard, same-origin
 scripts/       fake_box.py, build_web_assets.py, issue_pin.sh, revoke_pin.sh
 docs/          runbook.md, demo-script.md, cloudflared.example.yml
@@ -64,6 +65,16 @@ python scripts/build_web_assets.py   # after editing web terminal assets
 pio run -d firmware
 pio run -d firmware -t upload
 pio device monitor -b 115200
+
+# Production image on the ESP32-S3 N16R8 (optional; default env is the DevKit V1)
+pio run -d firmware -e esp32s3
+pio run -d firmware -e esp32s3 -t upload
+
+# Bench test image (ESP32-S3: keypad + LCD + buzzer + relay + network + PIN/NVS)
+# [env:testbench] sets upload_port = /dev/ttyACM0 (native USB-JTAG).
+pio run -d firmware -e testbench
+pio run -d firmware -e testbench -t upload
+python -m serial.tools.miniterm --dtr 0 /dev/ttyACM0 115200
 
 # Simulate the board without hardware
 python scripts/fake_box.py --box-id box01 --base-url http://localhost:8000
@@ -113,6 +124,7 @@ python scripts/fake_box.py --box-id box01 --base-url http://localhost:8000
 - E2E without hardware: fake box + `VISION_MOCK` covering the plan's §8 failure matrix.
 - `firmware/src/web_assets.h` must match `web/index.html`/`app.js`/`style.css`; run `python scripts/build_web_assets.py` after editing them (the test suite enforces this).
 - Firmware compiles clean; bench steps in the runbook (relay polarity, solenoid, safe boot, PBKDF2 timing, static page + camera via tunnel) executed at least once.
+- The bench test image (`-e testbench`, ESP32-S3 N16R8 over `/dev/ttyACM0`) is used for the peripheral checks: keypad, LCD, buzzer, relay, Wi-Fi/SNTP, relay HTTPS auth, Telegram, PIN/NVS/lockout/expiry, live protocol, and the static server. It is bench-only, never part of the production image, and **must never print a PIN** (manual entry is masked).
 - The demo script (plan §12) passes end to end, including offline, replay, power-cycle persistence, and expiry.
 - Docs updated if behavior changed.
 
@@ -122,8 +134,9 @@ python scripts/fake_box.py --box-id box01 --base-url http://localhost:8000
 - **Power:** give the solenoid its own 5 V feed (or a large bulk cap). Wi-Fi TX + solenoid inrush on one rail causes brownouts.
 - **Flyback diode:** 1N4007 or better across the solenoid, cathode to `+`, anode to `−`.
 - **Fail-secure:** power loss = locked. A cut during the unlock window re-locks early; intended.
-- **No camera, no PSRAM** on the DevKit V1: do not add image handling to the firmware.
+- **No camera on the board:** the production DevKit V1 has no PSRAM; the S3 bench board has PSRAM but the firmware must not use it for images. Do not add image handling to the firmware.
 - **ESP32 static host:** read-only GET assets from PROGMEM; the camera page must be reached through an HTTPS tunnel, not the board's LAN IP.
+- **Bench test wiring (ESP32-S3 N16R8):** the 5×4 keypad ribbon uses the consecutive J1 pins 4–12 = GPIO4/5/6/7/15/16/17/18/8 (keypad pins 1–4 are columns, 5–9 are rows). The keypad row wires run bottom-to-top, so the firmware's logical rows are GPIO8/GPIO18/GPIO17/GPIO16/GPIO15. Bench relay GPIO47 (active-low; production stays on GPIO18), active buzzer GPIO21 (active-high), LCD I2C 0x27 on SDA9/SCL10, optional status LED GPIO2. Avoid USB 19/20, strapping 0/3/45/46, and flash/PSRAM 26–37. The key map matches the lab9 project. The old DevKit V1 map was relay 18, buzzer 19, LCD 21/22, rows 13/14/25/26/27, columns 32/33/4/23, LED 2. See `firmware/include/testbench_pins.h` and the runbook.
 
 ## Ask before
 

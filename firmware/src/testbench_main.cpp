@@ -1,0 +1,949 @@
+// Bench test firmware for the smart parcel box (ESP32-S3 N16R8).
+//
+// This is NOT the production firmware. It exists to verify every bench device
+// and firmware subsystem in isolation:
+//   - LCD / I2C bus, 5x4 keypad, active buzzer, relay + solenoid, status LED
+//   - Wi-Fi, SNTP, relay HTTPS reachability and device auth
+//   - Telegram text delivery
+//   - NVS persistence, PIN issue/verify/single-use/lockout/expiry, PBKDF2 timing
+//   - the production Protocol long-poll/dispatch/actuate/ack path (live mode)
+//   - the static web terminal server
+//
+// Security: this firmware never prints a PIN. Lifecycle tests hold the
+// plaintext in RAM only and report booleans. Manual verification (menu N)
+// masks every digit. Use the PIN the board sends to Telegram when you want to
+// type a correct PIN.
+//
+// Build/upload with: pio run -d firmware -e testbench -t upload
+
+#include <Arduino.h>
+#include <HTTPClient.h>
+#include <Keypad.h>
+#include <LiquidCrystal_I2C.h>
+#include <Preferences.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <Wire.h>
+#include <time.h>
+
+#include "config.h"
+#include "pin_store.h"
+#include "protocol.h"
+#include "secrets.h"
+#include "telegram_client.h"
+#include "testbench_pins.h"
+#include "web_server.h"
+
+#if !DEV_INSECURE_TLS
+#include "tls_roots.h"
+#endif
+
+namespace {
+
+enum Mode { MODE_MENU, MODE_KEYPAD, MODE_PIN_ENTRY, MODE_LIVE };
+
+byte rowPins[TB_KP_ROWS] = TB_KP_ROW_PINS;
+byte colPins[TB_KP_COLS] = TB_KP_COL_PINS;
+char keys[TB_KP_ROWS][TB_KP_COLS] = {
+    {'Q', 'W', '#', '*'},
+    {'1', '2', '3', 'U'},
+    {'4', '5', '6', 'D'},
+    {'7', '8', '9', 'S'},
+    {'L', '0', 'R', 'N'},
+};
+Keypad keypad(makeKeymap(keys), rowPins, colPins, TB_KP_ROWS, TB_KP_COLS);
+
+// Raw diagnostic keymap: each character identifies the scanned matrix cell.
+// A..D = row 0, E..H = row 1, I..L = row 2, M..P = row 3, Q..T = row 4.
+char rawKeys[TB_KP_ROWS][TB_KP_COLS] = {
+    {'A', 'B', 'C', 'D'},
+    {'E', 'F', 'G', 'H'},
+    {'I', 'J', 'K', 'L'},
+    {'M', 'N', 'O', 'P'},
+    {'Q', 'R', 'S', 'T'},
+};
+bool raw_keypad = false;
+
+LiquidCrystal_I2C lcd(TB_LCD_I2C_ADDR, TB_LCD_COLS, TB_LCD_ROWS);
+bool lcd_ok = false;
+uint8_t lcd_page = 0;
+
+PinStore pinStore;
+Protocol protocol;
+bool web_started = false;
+
+Mode mode = MODE_MENU;
+String pin_entry;
+
+// ---------- small helpers ----------
+
+void wipe(String &value) {
+  for (unsigned int i = 0; i < value.length(); i++) {
+    value.setCharAt(i, '\0');
+  }
+  value = "";
+}
+
+char serialKey() {
+  while (Serial.available() > 0) {
+    const char c = static_cast<char>(Serial.read());
+    if (c == '\r' || c == '\n' || c == ' ' || c == '\t') {
+      continue;
+    }
+    return c;
+  }
+  return 0;
+}
+
+String fitLine(const String &text) {
+  String out = text;
+  if (out.length() > TB_LCD_COLS) {
+    out = out.substring(0, TB_LCD_COLS);
+  }
+  while (out.length() < TB_LCD_COLS) {
+    out += ' ';
+  }
+  return out;
+}
+
+void lcdShow(const String &line1, const String &line2 = "") {
+  if (!lcd_ok) {
+    return;
+  }
+  lcd.setCursor(0, 0);
+  lcd.print(fitLine(line1));
+  lcd.setCursor(0, 1);
+  lcd.print(fitLine(line2));
+}
+
+void buzzerWrite(bool on) {
+  const int level = TB_BUZZER_ACTIVE_HIGH ? (on ? HIGH : LOW) : (on ? LOW : HIGH);
+  digitalWrite(TB_BUZZER_PIN, level);
+}
+
+void beep(uint16_t ms) {
+  buzzerWrite(true);
+  delay(ms);
+  buzzerWrite(false);
+}
+
+int relayInactiveLevel() {
+  return RELAY_ACTIVE_LOW ? HIGH : LOW;
+}
+
+int relayActiveLevel() {
+  return RELAY_ACTIVE_LOW ? LOW : HIGH;
+}
+
+void relayWrite(bool active) {
+  digitalWrite(TB_RELAY_PIN, active ? relayActiveLevel() : relayInactiveLevel());
+}
+
+int clampDuration(int requested) {
+  int duration = requested;
+  if (duration < UNLOCK_MIN_MS) {
+    duration = UNLOCK_MIN_MS;
+  }
+  if (duration > UNLOCK_MAX_MS) {
+    duration = UNLOCK_MAX_MS;
+  }
+  return duration;
+}
+
+void relayPulse(uint32_t ms) {
+  relayWrite(true);
+  delay(ms);
+  relayWrite(false);
+}
+
+bool i2cPresent(uint8_t address) {
+  Wire.beginTransmission(address);
+  return Wire.endTransmission() == 0;
+}
+
+bool initLcd() {
+  if (lcd_ok) {
+    return true;
+  }
+  if (!i2cPresent(TB_LCD_I2C_ADDR)) {
+    return false;
+  }
+  lcd.begin(TB_LCD_COLS, TB_LCD_ROWS);
+  lcd.backlight();
+  lcd_ok = true;
+  return true;
+}
+
+String maskPin(const String &pin) {
+  String masked;
+  for (unsigned int i = 0; i < pin.length(); i++) {
+    masked += '*';
+  }
+  return masked;
+}
+
+String makeWrongPin(const String &pin) {
+  String wrong = pin;
+  if (wrong.length() > 0) {
+    const int digit = wrong[0] - '0';
+    wrong.setCharAt(0, static_cast<char>('0' + ((digit + 1) % 10)));
+  }
+  return wrong;
+}
+
+// ---------- network ----------
+
+bool wifiConnect(uint32_t timeout_ms) {
+  if (WiFi.status() == WL_CONNECTED) {
+    return true;
+  }
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.persistent(false);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+  Serial.print("[wifi] connecting");
+  lcdShow("WiFi connecting", String(WIFI_SSID));
+  const uint32_t start = millis();
+  uint32_t last_dot = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < timeout_ms) {
+    delay(200);
+    if (millis() - last_dot >= 1000) {
+      last_dot = millis();
+      Serial.print('.');
+    }
+  }
+  Serial.println();
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("[wifi] connected ip=%s rssi=%d\n",
+                  WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    lcdShow("WiFi OK", WiFi.localIP().toString());
+    return true;
+  }
+  Serial.println("[wifi] FAILED (check secrets.h / router)");
+  lcdShow("WiFi FAILED", "check secrets.h");
+  return false;
+}
+
+bool timeSync(uint32_t timeout_ms) {
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  Serial.print("[sntp] waiting");
+  lcdShow("SNTP waiting", "");
+  const uint32_t start = millis();
+  while (time(nullptr) < 1600000000 && millis() - start < timeout_ms) {
+    delay(250);
+    Serial.print('.');
+  }
+  Serial.println();
+  const time_t now = time(nullptr);
+  if (now >= 1600000000) {
+    Serial.printf("[sntp] synced epoch=%lu\n", static_cast<unsigned long>(now));
+    lcdShow("SNTP OK", String(static_cast<unsigned long>(now)));
+    return true;
+  }
+  Serial.println("[sntp] unsynced; expiry is disabled by design");
+  lcdShow("SNTP unsynced", "expiry disabled");
+  return false;
+}
+
+String apiBase() {
+  String base = String(API_BASE);
+  while (base.endsWith("/")) {
+    base.remove(base.length() - 1);
+  }
+  return base;
+}
+
+int httpGet(const String &url, bool device_auth, String &body, uint32_t timeout_ms) {
+  body = "";
+  HTTPClient http;
+
+  if (url.startsWith("https://")) {
+    WiFiClientSecure client;
+    client.setTimeout(timeout_ms / 1000);
+#if DEV_INSECURE_TLS
+    client.setInsecure();
+#else
+    client.setCACert(RELAY_ROOT_CA);
+#endif
+    if (!http.begin(client, url)) {
+      return -1;
+    }
+    http.setTimeout(timeout_ms);
+    if (device_auth) {
+      http.addHeader("X-Device-Token", DEVICE_TOKEN);
+    }
+    const int code = http.GET();
+    if (code > 0) {
+      body = http.getString();
+    }
+    http.end();
+    return code;
+  }
+
+  WiFiClient client;
+  if (!http.begin(client, url)) {
+    return -1;
+  }
+  http.setTimeout(timeout_ms);
+  if (device_auth) {
+    http.addHeader("X-Device-Token", DEVICE_TOKEN);
+  }
+  const int code = http.GET();
+  if (code > 0) {
+    body = http.getString();
+  }
+  http.end();
+  return code;
+}
+
+// ---------- NVS probe ----------
+
+void printNvsProbe() {
+  Preferences probe;
+  if (!probe.begin("smartbox", true)) {
+    Serial.println("[nvs] probe open failed");
+    return;
+  }
+  const unsigned int hash_len = probe.getBytesLength("pin_hash");
+  const unsigned int salt_len = probe.getBytesLength("pin_salt");
+  const unsigned int used = probe.getUChar("pin_used", 0);
+  const unsigned int fail_count = probe.getUChar("fail_count", 0);
+  const unsigned long long created = probe.getULong64("pin_created", 0);
+  const unsigned long long expires = probe.getULong64("pin_expires", 0);
+  probe.end();
+  Serial.printf("[nvs] hash_bytes=%u salt_bytes=%u used=%u fail=%u created=%llu expires=%llu\n",
+                hash_len, salt_len, used, fail_count, created, expires);
+}
+
+// ---------- tests ----------
+
+void drawMenu() {
+  if (lcd_page == 0) {
+    lcdShow("1 LCD 2 Key 3 Buz", "4 Rly 5 WiFi 6 HTTP");
+  } else if (lcd_page == 1) {
+    lcdShow("7 Tel 8 PIN 9 Lock", "0 Exp *Live #Web");
+  } else {
+    lcdShow("N Enter PIN", "U Status  S Menu");
+  }
+}
+
+void showMenu() {
+  relayWrite(false);  // leaving a test or live mode must never leave it energised
+  mode = MODE_MENU;
+  drawMenu();
+  Serial.println();
+  Serial.println("=== SMARTPARCEL TESTBENCH (ESP32-S3) ===");
+  Serial.println(" 1 LCD / I2C scan");
+  Serial.println(" 2 Keypad monitor");
+  Serial.println(" K Raw keypad matrix (row/col)");
+  Serial.println(" 3 Active buzzer");
+  Serial.println(" 4 Relay / solenoid (safe boot, pulses, clamp)");
+  Serial.println(" 5 Wi-Fi + SNTP");
+  Serial.println(" 6 Relay HTTPS reachability + device auth");
+  Serial.println(" 7 Telegram test message");
+  Serial.println(" 8 PIN lifecycle self-test (no PIN printed)");
+  Serial.println(" 9 PIN lockout self-test");
+  Serial.println(" 0 PIN expiry self-test (needs SNTP, 65 s)");
+  Serial.println(" * Live production protocol (long-poll/actuate/ack)");
+  Serial.println(" # Static web terminal server");
+  Serial.println(" N Type a PIN from Telegram (masked)");
+  Serial.println(" U PIN status + NVS probe");
+  Serial.println(" S Menu   L/R LCD page   (serial: type the same key + Enter)");
+}
+
+void testLcd() {
+  Serial.println("[test] LCD / I2C scan");
+  lcdShow("I2C scan...", "");
+  int found = 0;
+  for (uint8_t address = 0x20; address < 0x28; address++) {
+    if (i2cPresent(address)) {
+      Serial.printf("[i2c] found 0x%02X\n", address);
+      found++;
+    }
+  }
+  for (uint8_t address = 0x38; address < 0x40; address++) {
+    if (i2cPresent(address)) {
+      Serial.printf("[i2c] found 0x%02X\n", address);
+      found++;
+    }
+  }
+  Serial.printf("[i2c] %d device(s)\n", found);
+
+  if (!initLcd()) {
+    Serial.println("[lcd] not found at 0x27; check VCC/GND, SDA=9, SCL=10");
+    lcdShow("LCD missing 0x27", "check SDA/SCL");
+    return;
+  }
+  lcdShow("LCD OK at 0x27", "backlight on");
+  Serial.println("[lcd] 0x27 OK; toggling backlight");
+  delay(600);
+  lcd.noBacklight();
+  delay(400);
+  lcd.backlight();
+  lcdShow("LCD test done", "S = menu");
+}
+
+void testKeypad() {
+  raw_keypad = false;
+  keypad.begin(makeKeymap(keys));
+  mode = MODE_KEYPAD;
+  Serial.println("[keypad] press every key; S exits (S is also printed)");
+  lcdShow("Keypad monitor", "S = stop");
+}
+
+void testRawKeypad() {
+  raw_keypad = true;
+  keypad.begin(makeKeymap(rawKeys));
+  mode = MODE_KEYPAD;
+  Serial.println("[raw] press keys; each prints scanned row/col; serial S exits");
+  lcdShow("Raw keypad", "serial S = stop");
+}
+
+void testBuzzer() {
+  Serial.println("[test] active buzzer (HIGH = on)");
+  lcdShow("Buzzer: short", "");
+  for (int i = 0; i < 2; i++) {
+    beep(80);
+    delay(150);
+  }
+  lcdShow("Buzzer: long", "");
+  beep(600);
+  delay(200);
+  lcdShow("Buzzer: triple", "");
+  for (int i = 0; i < 3; i++) {
+    beep(60);
+    delay(120);
+  }
+  Serial.println("[buzzer] done; if silent, check polarity and TB_BUZZER_PIN");
+  lcdShow("Buzzer done", "S = menu");
+}
+
+void testRelay() {
+  Serial.println("[test] relay / solenoid");
+  Serial.printf("[relay] pin=%d RELAY_ACTIVE_LOW=%d active_level=%s\n", TB_RELAY_PIN,
+                RELAY_ACTIVE_LOW, relayActiveLevel() == LOW ? "LOW" : "HIGH");
+
+  relayWrite(false);
+  delay(300);
+  Serial.println("[relay] inactive now: no click expected (disconnect solenoid for this check)");
+  lcdShow("Relay OFF", "no click?");
+  delay(700);
+
+  Serial.println("[relay] 1 s ON");
+  lcdShow("Relay ON 1 s", "");
+  relayPulse(1000);
+  delay(400);
+
+  Serial.println("[relay] 2 s ON");
+  lcdShow("Relay ON 2 s", "");
+  relayPulse(2000);
+  delay(400);
+
+  const int clamped_low = clampDuration(200);
+  const int clamped_high = clampDuration(9000);
+  Serial.printf("[relay] clamp: request 200 -> %d ms, request 9000 -> %d ms\n", clamped_low,
+                clamped_high);
+  Serial.println("[relay] applying the clamped 1 s pulse");
+  relayPulse(static_cast<uint32_t>(clamped_low));
+
+  relayWrite(false);
+  Serial.println("[relay] done; relay is inactive");
+  lcdShow("Relay OFF", "safe state");
+}
+
+void testWifi() {
+  Serial.println("[test] Wi-Fi + SNTP");
+  if (!wifiConnect(20000)) {
+    return;
+  }
+  timeSync(15000);
+  Serial.println("[wifi] done; S = menu");
+  lcdShow("WiFi done", WiFi.localIP().toString());
+}
+
+void testRelayHttp() {
+  Serial.println("[test] relay HTTPS reachability + device auth");
+  if (!wifiConnect(15000)) {
+    return;
+  }
+  const String base = apiBase();
+  String body;
+
+  const int health = httpGet(base + "/healthz", false, body, 10000);
+  Serial.printf("[http] GET /healthz -> %d (%u bytes)\n", health,
+                static_cast<unsigned int>(body.length()));
+  body = "";
+
+  // A wrong/missing token is rejected before any command is consumed, so this
+  // probe has no side effects on a real pending command.
+  const String commands =
+      base + "/api/v1/box/" + String(BOX_ID) + "/commands?wait=1";
+  const int unauth = httpGet(commands, false, body, 10000);
+  Serial.printf("[http] device endpoint without token -> %d (expect 401)\n", unauth);
+  body = "";
+
+  Serial.println("[http] full authenticated long-poll: use * live mode");
+  lcdShow(health == 200 ? "HTTP 200" : "HTTP FAIL",
+          unauth == 401 ? "auth 401 OK" : "auth check?");
+}
+
+void testTelegram() {
+  Serial.println("[test] Telegram text message (contains no PIN)");
+  if (!wifiConnect(15000)) {
+    return;
+  }
+  const String message = String("Parcel box ") + BOX_ID +
+                         " testbench: Telegram link OK (uptime " +
+                         String(millis() / 1000) + " s).";
+  const bool sent = telegram_send_message(message);
+  Serial.printf("[telegram] send %s\n", sent ? "OK" : "FAILED");
+  lcdShow(sent ? "Telegram OK" : "Telegram FAIL", "S = menu");
+}
+
+void testPinLifecycle() {
+  Serial.println("[test] PIN lifecycle self-test (PIN values are never printed)");
+  pinStore.revoke();
+
+  String pin;
+  uint32_t started = micros();
+  const bool issued = pinStore.issue(5, pin);
+  const uint32_t issue_ms = (micros() - started) / 1000;
+  if (!issued) {
+    Serial.println("[pin] issue FAILED");
+    wipe(pin);
+    return;
+  }
+  Serial.printf("[crypto] issue (PBKDF2 + NVS) %lu ms\n",
+                static_cast<unsigned long>(issue_ms));
+  printNvsProbe();
+
+  String wrong = makeWrongPin(pin);
+  PinStore::VerifyResult result = pinStore.verify(wrong);
+  Serial.printf("[pin] wrong -> ok=%d locked=%d left=%d\n", result.pin_ok,
+                result.locked_out, result.attempts_left);
+
+  started = micros();
+  result = pinStore.verify(pin);
+  const uint32_t verify_ms = (micros() - started) / 1000;
+  Serial.printf("[pin] correct -> ok=%d locked=%d left=%d (%lu ms)\n", result.pin_ok,
+                result.locked_out, result.attempts_left,
+                static_cast<unsigned long>(verify_ms));
+
+  result = pinStore.verify(pin);
+  Serial.printf("[pin] correct again -> ok=%d (single-use must be 0) locked=%d\n",
+                result.pin_ok, result.locked_out);
+  printNvsProbe();
+
+  const PinStatus status = pinStore.status();
+  Serial.printf("[pin] status active=%d used=%d expired=%d locked=%d time_synced=%d\n",
+                status.pin_active, status.used, status.expired, status.locked_out,
+                status.time_synced);
+
+  pinStore.revoke();
+  printNvsProbe();
+  wipe(pin);
+  wipe(wrong);
+  Serial.println("[pin] lifecycle done; S = menu");
+  lcdShow("PIN lifecycle OK", "S = menu");
+}
+
+void testPinLockout() {
+  Serial.println("[test] PIN lockout self-test");
+  pinStore.revoke();
+
+  String pin;
+  if (!pinStore.issue(5, pin)) {
+    Serial.println("[lockout] issue FAILED");
+    wipe(pin);
+    return;
+  }
+  String wrong = makeWrongPin(pin);
+
+  for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const PinStore::VerifyResult result = pinStore.verify(wrong);
+    Serial.printf("[lockout] wrong %d/%d -> ok=%d locked=%d left=%d\n", attempt,
+                  MAX_ATTEMPTS, result.pin_ok, result.locked_out, result.attempts_left);
+  }
+
+  PinStore::VerifyResult result = pinStore.verify(pin);
+  Serial.printf("[lockout] correct while locked -> ok=%d locked=%d left=%d\n",
+                result.pin_ok, result.locked_out, result.attempts_left);
+
+  pinStore.clearLockout();
+  Serial.println("[lockout] clearLockout() called");
+
+  result = pinStore.verify(pin);
+  Serial.printf("[lockout] correct after clear -> ok=%d locked=%d left=%d\n",
+                result.pin_ok, result.locked_out, result.attempts_left);
+
+  result = pinStore.verify(pin);
+  Serial.printf("[lockout] correct again -> ok=%d (single-use)\n", result.pin_ok);
+
+  pinStore.revoke();
+  printNvsProbe();
+  wipe(pin);
+  wipe(wrong);
+  Serial.println("[lockout] done; S = menu");
+  lcdShow("Lockout test done", "S = menu");
+}
+
+void testPinExpiry() {
+  Serial.println("[test] PIN expiry self-test");
+  if (time(nullptr) < 1600000000) {
+    Serial.println("[expiry] SNTP not synced; run 5 first (expiry is disabled by design)");
+    lcdShow("Expiry needs SNTP", "run 5 first");
+    return;
+  }
+
+  pinStore.revoke();
+  String pin;
+  if (!pinStore.issue(1, pin)) {
+    Serial.println("[expiry] issue FAILED");
+    wipe(pin);
+    return;
+  }
+  Serial.println("[expiry] 1-minute PIN issued; waiting 65 s (S cancels; PIN not printed)");
+
+  const uint32_t start = millis();
+  int last_left = -1;
+  while (millis() - start < 65000UL) {
+    char c = keypad.getKey();
+    if (!c) {
+      c = serialKey();
+    }
+    if (c == 'S') {
+      Serial.println("[expiry] cancelled");
+      pinStore.revoke();
+      wipe(pin);
+      lcdShow("Expiry cancelled", "");
+      return;
+    }
+    const int left = 65 - static_cast<int>((millis() - start) / 1000UL);
+    if (left != last_left) {
+      last_left = left;
+      Serial.printf("[expiry] %d s\n", left);
+      lcdShow("Expiry in", String(left) + " s  S=stop");
+    }
+    delay(50);
+  }
+
+  const PinStore::VerifyResult result = pinStore.verify(pin);
+  const PinStatus status = pinStore.status();
+  Serial.printf("[expiry] verify -> ok=%d expired=%d (both must be 0/1)\n",
+                result.pin_ok, status.expired);
+  lcdShow(result.pin_ok ? "Expiry FAILED" : "Expired OK", "verify rejected");
+  pinStore.revoke();
+  wipe(pin);
+  Serial.println("[expiry] done; S = menu");
+}
+
+void testStatus() {
+  const PinStatus status = pinStore.status();
+  Serial.printf("[status] active=%d used=%d expired=%d locked=%d time_synced=%d "
+                "uptime=%lu rssi=%d ip=%s\n",
+                status.pin_active, status.used, status.expired, status.locked_out,
+                status.time_synced, static_cast<unsigned long>(millis() / 1000),
+                WiFi.RSSI(), WiFi.localIP().toString().c_str());
+  printNvsProbe();
+  lcdShow(status.pin_active ? "PIN active" : "PIN inactive",
+          status.locked_out ? "LOCKED OUT" : "not locked");
+}
+
+void testWeb() {
+  Serial.println("[test] static web terminal server");
+  if (!wifiConnect(15000)) {
+    return;
+  }
+  if (!web_started) {
+    web_server_start();
+    web_started = true;
+  }
+  const String ip = WiFi.localIP().toString();
+  Serial.printf("[web] serving http://%s/ (LAN only; camera needs an HTTPS tunnel)\n",
+                ip.c_str());
+
+  String body;
+  const int root = httpGet("http://" + ip + "/", false, body, 8000);
+  const bool root_ok = root == 200 && body.indexOf("<html") >= 0;
+  Serial.printf("[web] GET / -> %d (%u bytes) %s\n", root,
+                static_cast<unsigned int>(body.length()), root_ok ? "OK" : "CHECK");
+  body = "";
+
+  const int app = httpGet("http://" + ip + "/app.js", false, body, 8000);
+  Serial.printf("[web] GET /app.js -> %d (%u bytes)\n", app,
+                static_cast<unsigned int>(body.length()));
+  body = "";
+
+  const int css = httpGet("http://" + ip + "/style.css", false, body, 8000);
+  Serial.printf("[web] GET /style.css -> %d (%u bytes)\n", css,
+                static_cast<unsigned int>(body.length()));
+  body = "";
+
+  if (root == -1) {
+    Serial.println("[web] self-fetch failed; open the URL from a phone/PC on the same LAN");
+  }
+  lcdShow(root_ok ? "Web OK" : "Web CHECK", ip);
+}
+
+void enterLive() {
+  Serial.println("[live] production Protocol mode");
+  if (!wifiConnect(15000)) {
+    return;
+  }
+  relayWrite(false);
+  protocol.begin(&pinStore);
+  mode = MODE_LIVE;
+  Serial.println("[live] long-polling; trigger issue/verify/unlock from admin or Telegram");
+  Serial.println("[live] the relay can actuate the solenoid in this mode; S stops (after the poll)");
+  lcdShow("Live protocol", "S = stop");
+}
+
+void startPinEntry() {
+  mode = MODE_PIN_ENTRY;
+  wipe(pin_entry);
+  Serial.println("[pin] type 6 digits, N = verify, S = cancel; digits are masked");
+  lcdShow("PIN: ", "N=OK S=cancel");
+}
+
+void handleMenuKey(char key) {
+  switch (key) {
+    case '1':
+      testLcd();
+      break;
+    case '2':
+      testKeypad();
+      break;
+    case 'K':
+      testRawKeypad();
+      break;
+    case '3':
+      testBuzzer();
+      break;
+    case '4':
+      testRelay();
+      break;
+    case '5':
+      testWifi();
+      break;
+    case '6':
+      testRelayHttp();
+      break;
+    case '7':
+      testTelegram();
+      break;
+    case '8':
+      testPinLifecycle();
+      break;
+    case '9':
+      testPinLockout();
+      break;
+    case '0':
+      testPinExpiry();
+      break;
+    case '*':
+      enterLive();
+      break;
+    case '#':
+      testWeb();
+      break;
+    case 'N':
+      startPinEntry();
+      break;
+    case 'U':
+      testStatus();
+      break;
+    case 'L':
+      lcd_page = static_cast<uint8_t>((lcd_page + 2) % 3);
+      drawMenu();
+      break;
+    case 'R':
+      lcd_page = static_cast<uint8_t>((lcd_page + 1) % 3);
+      drawMenu();
+      break;
+    case 'S':
+      showMenu();
+      break;
+    default:
+      Serial.printf("[menu] unknown key '%c'\n", key);
+      break;
+  }
+}
+
+char readInput() {
+  char key = keypad.getKey();
+  if (key) {
+    beep(15);
+    return key;
+  }
+  key = serialKey();
+  if (key) {
+    Serial.printf("[serial] %c\n", key);
+    beep(15);
+  }
+  return key;
+}
+
+void tickKeypad() {
+  const char key = keypad.getKey();
+  if (!key) {
+    // Allow a bench session with no keypad connected to leave this mode.
+    const char s = serialKey();
+    if (s == 'S') {
+      if (raw_keypad) {
+        raw_keypad = false;
+        keypad.begin(makeKeymap(keys));
+      }
+      showMenu();
+    } else if (s) {
+      Serial.printf("[serial] %c (keypad test; S exits)\n", s);
+    } else {
+      delay(10);
+    }
+    return;
+  }
+  if (raw_keypad) {
+    const int idx = static_cast<int>(key - 'A');
+    if (idx >= 0 && idx < TB_KP_ROWS * TB_KP_COLS) {
+      const int row = idx / TB_KP_COLS;
+      const int col = idx % TB_KP_COLS;
+      Serial.printf("[raw] '%c' -> row=%d col=%d\n", key, row, col);
+      lcdShow(String("Row ") + row, String("Col ") + col);
+    } else {
+      Serial.printf("[raw] '%c' (unexpected raw key)\n", key);
+    }
+    beep(25);
+    return;
+  }
+  Serial.printf("[keypad] '%c' (0x%02X)\n", key, static_cast<unsigned char>(key));
+  lcdShow(String("Key: ") + key, "S = stop");
+  beep(25);
+  if (key == 'S') {
+    showMenu();
+  }
+}
+
+void tickPinEntry() {
+  char key = keypad.getKey();
+  bool from_serial = false;
+  if (!key) {
+    key = serialKey();
+    from_serial = true;
+  }
+  if (!key) {
+    delay(10);
+    return;
+  }
+
+  if (key >= '0' && key <= '9') {
+    if (pin_entry.length() < PIN_LEN) {
+      pin_entry += key;
+    }
+    if (from_serial) {
+      Serial.print('*');
+    }
+    lcdShow(String("PIN: ") + maskPin(pin_entry), "N=OK S=cancel");
+    return;
+  }
+  if (key == 'S') {
+    wipe(pin_entry);
+    Serial.println("\n[pin] entry cancelled");
+    showMenu();
+    return;
+  }
+  if (key == 'N') {
+    if (pin_entry.length() != PIN_LEN) {
+      Serial.printf("\n[pin] need %d digits (have %u)\n", PIN_LEN,
+                    static_cast<unsigned int>(pin_entry.length()));
+      return;
+    }
+    const PinStore::VerifyResult result = pinStore.verify(pin_entry);
+    wipe(pin_entry);
+    Serial.printf("\n[pin] verify -> ok=%d locked=%d left=%d\n", result.pin_ok,
+                  result.locked_out, result.attempts_left);
+    lcdShow(result.pin_ok ? "PIN OK" : "PIN FAIL",
+            result.locked_out ? "LOCKED OUT" : "");
+    delay(1200);
+    showMenu();
+    return;
+  }
+  // Ignore all other keys while entering a PIN.
+}
+
+void tickLive() {
+  protocol.tick();
+  const char key = readInput();
+  if (key == 'S') {
+    relayWrite(false);
+    Serial.println("[live] stopped; relay forced OFF");
+    showMenu();
+  }
+  delay(10);
+}
+
+}  // namespace
+
+void setup() {
+  // Safety first: the relay must be inactive before anything else runs.
+  pinMode(TB_RELAY_PIN, OUTPUT);
+  digitalWrite(TB_RELAY_PIN, relayInactiveLevel());
+  pinMode(TB_BUZZER_PIN, OUTPUT);
+  buzzerWrite(false);
+  pinMode(TB_STATUS_LED, OUTPUT);
+  digitalWrite(TB_STATUS_LED, LOW);
+
+  Serial.begin(115200);
+  delay(200);
+  Serial.println();
+  Serial.println("=== SMARTPARCEL TESTBENCH ===");
+  Serial.println("[warn] bench-only image: tests may revoke/rewrite the NVS PIN");
+  Serial.printf("[boot] relay pin=%d inactive_level=%s active_level=%s\n", TB_RELAY_PIN,
+                relayInactiveLevel() == HIGH ? "HIGH" : "LOW",
+                relayActiveLevel() == HIGH ? "HIGH" : "LOW");
+
+  Wire.begin(TB_LCD_SDA, TB_LCD_SCL);
+  Wire.setTimeOut(50);
+  lcd_ok = initLcd();
+  if (lcd_ok) {
+    Serial.println("[lcd] 16x2 at 0x27 ready");
+  } else {
+    Serial.println("[lcd] not found at 0x27 (optional; serial still works)");
+  }
+
+  pinStore.begin();
+  protocol.begin(&pinStore);
+
+  // Pulse the optional external status LED on TB_STATUS_LED.
+  digitalWrite(TB_STATUS_LED, HIGH);
+  delay(300);
+  digitalWrite(TB_STATUS_LED, LOW);
+  Serial.printf("[led] status LED pulse on GPIO%d (optional)\n", TB_STATUS_LED);
+
+  Serial.printf("[boot] chip=%s free_heap=%lu\n", ESP.getChipModel(),
+                static_cast<unsigned long>(ESP.getFreeHeap()));
+  showMenu();
+  beep(120);
+}
+
+void loop() {
+  switch (mode) {
+    case MODE_KEYPAD:
+      tickKeypad();
+      break;
+    case MODE_PIN_ENTRY:
+      tickPinEntry();
+      break;
+    case MODE_LIVE:
+      tickLive();
+      break;
+    default: {
+      const char key = readInput();
+      if (key) {
+        handleMenuKey(key);
+      }
+      delay(10);
+      break;
+    }
+  }
+}

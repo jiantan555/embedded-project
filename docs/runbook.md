@@ -9,7 +9,7 @@ This is the operator's guide. The design is locked in `smart_parcel_box_plan_v2.
 - `cloudflared` (or another HTTPS tunnel) for the phone camera
 - A Telegram bot (BotFather) and the admin chat id
 - Optional: Sightengine account for real face-presence checks
-- ESP32 DevKit V1, 5 V relay module, solenoid, 1N4007 flyback diode, separate 5 V supply
+- ESP32 DevKit V1 (production) or ESP32-S3 N16R8 (current bench/testbench target), 5 V relay module, solenoid, 1N4007 flyback diode, separate 5 V supply
 
 ## 2. Secrets and configuration
 
@@ -174,6 +174,8 @@ pio run -d firmware -t upload
 pio device monitor -b 115200
 ```
 
+For the peripheral/subsystem bench image, see [Testbench firmware](#testbench-firmware-bench-only) below. It is a separate PlatformIO env and does not change the production image.
+
 Expected boot sequence:
 
 1. Relay is driven inactive before Wi-Fi starts.
@@ -189,6 +191,67 @@ Expected boot sequence:
 - **Solenoid:** separate 5 V feed, common ground, 1N4007 across the coil (cathode to +, anode to −), bulk capacitor if needed. Confirm no brownout on Wi-Fi TX + actuation.
 - **PBKDF2 timing:** build with `-DBENCHMARK_PBKDF2=1` and read `[crypto] PBKDF2 ... ms` on serial. Target < ~300 ms. Tune `PBKDF2_ITERATIONS` down if needed; the 10⁶ PIN space is the real ceiling.
 - **Power loss:** cut power during the unlock window; the lock must re-lock immediately.
+
+### Testbench firmware (bench only)
+
+The production image has no keypad, LCD, or buzzer. `firmware/src/testbench_main.cpp` is a separate PlatformIO env used to verify each bench device and firmware subsystem in isolation. It is excluded from the production env by `build_src_filter`, so `pio run -d firmware` still builds only the production image.
+
+```bash
+pio run -d firmware -e testbench
+pio run -d firmware -e testbench -t upload
+python -m serial.tools.miniterm --dtr 0 /dev/ttyACM0 115200
+```
+
+It uses the same `firmware/include/secrets.h` as production for Wi-Fi, the relay URL/device token, and Telegram.
+
+**Wiring (ESP32-S3 N16R8, current testbench target):**
+
+| Device | Wiring |
+|---|---|
+| Relay / solenoid | GPIO47, active-low (`RELAY_ACTIVE_LOW=1`); production stays on GPIO18 |
+| Active buzzer | GPIO21, HIGH = on (`TB_BUZZER_ACTIVE_HIGH=1`) |
+| I2C LCD 16×2 | 0x27 backpack, SDA=GPIO9, SCL=GPIO10 |
+| Keypad ribbon (9 wires) | DevKitC-1 **J1 pins 4–12**, in order: GPIO4, 5, 6, 7, 15, 16, 17, 18, 8 |
+| Keypad columns 0–3 | GPIO4, GPIO5, GPIO6, GPIO7 (keypad pins 1–4) |
+| Keypad rows 0–4 | logical rows: GPIO8, GPIO18, GPIO17, GPIO16, GPIO15 (ribbon pins 5–9 run bottom-to-top) |
+| Status LED | GPIO2 (optional external LED) |
+
+The testbench env now targets `board = esp32-s3-devkitc-1`, `board_build.arduino.memory_type = qio_opi`, and `upload_port = /dev/ttyACM0` (native USB-JTAG). The classic ESP32 DevKit V1 map is kept here for reference: relay 18, buzzer 19, LCD SDA21/SCL22, keypad rows 13/14/25/26/27, columns 32/33/4/23, LED 2. Re-map in `firmware/include/testbench_pins.h` if you move back to that board.
+
+The keypad is the same 5×4 membrane keypad as the lab9 project. Its header pins 1–4 are columns and 5–9 are rows; the key map is unchanged. The 9-wire ribbon is tied as one group, so it plugs into the single consecutive **J1 4–12** run (GPIO4/5/6/7/15/16/17/18/8) instead of fanning out. On this keypad the row wires run bottom-to-top (ribbon pin 5 is the bottom row, pin 9 is the top), so the firmware's logical row order is reversed: **GPIO8 (top), GPIO18, GPIO17, GPIO16, GPIO15 (bottom)**. Those GPIO numbers avoid the S3 native USB pins (19/20), the strapping/JTAG pins (0/3/45/46), and the flash/PSRAM pins (26–37). If keys come out scrambled, adjust the row/column order in `firmware/include/testbench_pins.h`. If the LCD backpack is at `0x3F`, change `TB_LCD_I2C_ADDR` there too.
+
+**Serial console (S3):** the app uses the native USB-JTAG CDC (`HWCDC`), selected with `-DARDUINO_USB_CDC_ON_BOOT=1` and the board's default `ARDUINO_USB_MODE=1`. Open `/dev/ttyACM0` at 115200 with **DTR deasserted**; if `pio device monitor` is silent, use a pyserial/miniterm session that does not assert DTR. The ROM log shows `boot:0x8 (SPI_FAST_FLASH_BOOT)` when the app starts; `boot:0x3 (DOWNLOAD)` means BOOT is still low and the app did not start.
+
+**Menu** (type the key on the keypad or over serial):
+
+| Key | Test |
+|---|---|
+| `1` | LCD/I2C scan (0x20–0x27, 0x38–0x3F), backlight toggle |
+| `2` | Keypad monitor; every key is printed, `S` exits |
+| `K` (serial) | Raw keypad matrix: prints the scanned row/col; serial `S` exits |
+| `3` | Active buzzer: short, long, triple beep |
+| `4` | Relay: safe-boot check, 1 s / 2 s pulses, clamp math (200→1000 ms, 9000→8000 ms), ends inactive |
+| `5` | Wi-Fi connect + SNTP |
+| `6` | Relay HTTPS: `/healthz` and a device endpoint without a token (expect 401); no pending command is consumed |
+| `7` | Telegram text message (no PIN) |
+| `8` | PIN lifecycle: wrong, correct, single-use, revoke, NVS key lengths, PBKDF2 timing |
+| `9` | Lockout: three wrong attempts, correct-while-locked, `clearLockout`, single-use |
+| `0` | Expiry: needs SNTP; issue a 1-minute PIN, wait 65 s, expect rejected + expired; `S` cancels |
+| `*` | Live production `Protocol`: long-poll, dispatch, actuate, ack. The relay may energise the solenoid. Trigger `/newpin` to test board-generated PIN → Telegram, then verify it with `N` |
+| `#` | Static web server: starts :80 and self-fetches `/`, `/app.js`, `/style.css` |
+| `N` | Enter a PIN from Telegram (masked); prints only `pin_ok/locked_out/attempts_left` |
+| `U` | PIN status flags + NVS probe |
+| `S` | Back to menu / stop |
+| `L` / `R` | Previous / next LCD page |
+
+**Rules:**
+
+- The test image keeps invariant #2: it never prints or displays a PIN. To test a correct PIN manually, read the PIN from the Telegram message and type it under `N`. Menu `8`/`9`/`0` hold the plaintext in RAM only, report verdicts, and revoke it; those self-test PINs are never sent to Telegram. Use live mode `*` + `/newpin` to test the production PIN → Telegram path.
+- Menu `8`, `9`, and `0` rewrite the `smartbox` NVS namespace. Run `/newpin` after bench tests before a demo.
+- Menu `4` and `*` energise the relay. Keep the solenoid on its own 5 V feed with the 1N4007 flyback diode; disconnect the solenoid for the polarity check.
+- `*` blocks for up to `POLL_WAIT_S` while long-polling; `S` takes effect after the current poll returns. Leaving live mode forces the relay inactive and resets the protocol state.
+- **Power-cycle persistence check:** issue a PIN via `/newpin`, press `U`, power-cycle, press `U` again; the PIN state must be the same. Then use `N` to verify the Telegram PIN.
+- The keypad, buzzer, and LCD are bench instruments only. Do not add them to `firmware/src/main.cpp`.
 
 ## 6. Telegram bot
 

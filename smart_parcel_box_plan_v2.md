@@ -148,7 +148,9 @@ Phone ── HTTPS ──► named cloudflared tunnel ──┬─ /, /app.js, /
 
 ### 4.1 Stack
 
-PlatformIO, `board = esp32doit-devkit-v1`, Arduino framework. Libraries: **ArduinoJson v6 (pinned)**, built-in `WiFi`, `WiFiClientSecure`, `HTTPClient`, `Preferences`, `mbedtls` (for PBKDF2/HMAC), `esp_random.h`. No `PubSubClient`.
+PlatformIO, `board = esp32doit-devkit-v1`, Arduino framework. Libraries: **ArduinoJson v6 (pinned)**, built-in `WiFi`, `WiFiClientSecure`, `HTTPClient`, `Preferences`, `mbedtls` (for PBKDF2/HMAC), `esp_random.h`. No `PubSubClient`. An optional `esp32s3` env builds the same production image for the ESP32-S3 N16R8 (`board = esp32-s3-devkitc-1`, `qio_opi`, native USB-JTAG); the default env stays the DevKit V1.
+
+A separate **bench-only** env `testbench` adds the 5×4 keypad, 16×2 I2C LCD, and active buzzer and exercises each peripheral plus the existing protocol. The current bench target is an **ESP32-S3 N16R8** with native USB-JTAG (`/dev/ttyACM0`, `board = esp32-s3-devkitc-1`, `qio_opi`); its pin map avoids USB 19/20, strapping 0/3/45/46, and flash/PSRAM 26–37. It is excluded from the production image and must never print or display a PIN; see the runbook.
 
 ### 4.2 Command handlers
 
@@ -435,7 +437,9 @@ firmware/
   platformio.ini
   include/config.h
   include/secrets.h.example
+  include/testbench_pins.h # bench-only S3 pin map (keypad/buzzer/LCD/relay)
   src/main.cpp
+  src/testbench_main.cpp   # bench-only device/functionality tests (`-e testbench`, ESP32-S3)
   src/pin_store.cpp|h    # generate/hash/NVS/verify/lockout
   src/telegram_client.cpp|h
   src/telegram_root_ca.h  # pinned Telegram CA (production)
@@ -473,7 +477,7 @@ smart_parcel_box_plan_v2.md
 
 | Phase | Deliverable | Acceptance |
 |---|---|---|
-| P0 | Hardware bench | Relay polarity confirmed; solenoid fires from serial; diode + separate 5 V; no brownout on Wi-Fi TX. |
+| P0 | Hardware bench | Relay polarity confirmed; solenoid fires from serial (`-e testbench` menu 4); diode + separate 5 V; no brownout on Wi-Fi TX. |
 | P1 | Relay + fake box | Backend skeleton, `/healthz`, admin issue/revoke, Telegram; `scripts/fake_box.py` implements board semantics; unit tests pass. |
 | P2 | Board security core | PIN generate/hash/NVS/verify/lockout/expiry; Telegram PIN send; actuation; poll + ack. |
 | P3 | Web terminal | HTTPS page, preview, capture, reason mapping; stub vision. Default relay-hosted; optional ESP32 static host behind a named tunnel (D10). |

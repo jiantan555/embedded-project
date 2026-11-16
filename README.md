@@ -45,7 +45,21 @@ python scripts/build_web_assets.py
 pio run -d firmware
 pio run -d firmware -t upload
 pio device monitor -b 115200
+
+# optional: production image on the ESP32-S3 N16R8
+pio run -d firmware -e esp32s3
+pio run -d firmware -e esp32s3 -t upload
 ```
+
+Bench test image (separate env, not part of the production image) for the keypad, LCD, active buzzer, relay, Wi-Fi/SNTP, relay HTTPS auth, Telegram, PIN/NVS/lockout/expiry, live protocol, and static server. The testbench env targets an **ESP32-S3 N16R8** with native USB-JTAG (`/dev/ttyACM0`):
+
+```bash
+pio run -d firmware -e testbench
+pio run -d firmware -e testbench -t upload
+python -m serial.tools.miniterm --dtr 0 /dev/ttyACM0 115200
+```
+
+Wiring and the full menu are in [`docs/runbook.md`](docs/runbook.md#testbench-firmware-bench-only). The test image never prints a PIN.
 
 To host the terminal on the ESP32, use a named cloudflared tunnel with the routing in `docs/cloudflared.example.yml`; `/api/*` and `/admin*` stay on the relay. Use the relay-hosted page if you only have a quick tunnel.
 
