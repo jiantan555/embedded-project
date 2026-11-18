@@ -2,7 +2,7 @@
 #
 # One HTTPS origin, path-routed to two services:
 #   /, /app.js, /style.css       -> ESP32 static page (plain HTTP on the LAN)
-#   /api/*, /admin*, /healthz    -> FastAPI relay
+#   /api/*, /admin*, /healthz    -> Node relay
 #
 # The ESP32 never receives or forwards image bytes. The phone posts the frame
 # to /api/v1/unlock-request, which the tunnel routes to the relay.
@@ -24,16 +24,16 @@ ingress:
   # The API also covers /api/v1/admin/*, including evidence images.
   - hostname: box.example.com
     path: ^/api/.*
-    service: http://localhost:8000
+    service: http://localhost:8001
 
   # Admin page and its /admin.js, /admin.css assets stay on the relay.
   - hostname: box.example.com
     path: ^/admin.*
-    service: http://localhost:8000
+    service: http://localhost:8001
 
   - hostname: box.example.com
     path: ^/healthz$
-    service: http://localhost:8000
+    service: http://localhost:8001
 
   # Everything else is the static phone terminal on the board.
   - hostname: box.example.com

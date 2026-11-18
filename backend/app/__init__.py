@@ -1,1 +1,0 @@
-"""Smart parcel box relay."""

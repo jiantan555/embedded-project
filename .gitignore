@@ -1,13 +1,5 @@
-# Python
-.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.ruff_cache/
-
 # Secrets (commit only the .example files)
 .env
-backend/.env
 firmware/include/secrets.h
 
 # Runtime data and evidence
@@ -29,3 +21,9 @@ Thumbs.db
 *.log
 cookies.txt
 *.tmp
+
+# Next.js frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
