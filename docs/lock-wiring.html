@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XG-07E lock wiring — bench test</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --fg:#16181d; --muted:#5b6270; --card:#ffffff;
+    --line:#d9dce3; --pos:#dc2626; --neg:#1f2937; --sig:#7c3aed;
+    --relay:#059669; --lock:#4f46e5; --warn:#b45309; --warn-bg:#fff7e6;
+    --bad:#b91c1c; --bad-bg:#fef2f2; --ok:#15803d; --ok-bg:#f0fdf4;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111318; --fg:#e8eaf0; --muted:#9aa3b2; --card:#1a1d24;
+      --line:#2b3039; --pos:#f87171; --neg:#c9ced8; --sig:#a78bfa;
+      --relay:#34d399; --lock:#a5b4fc; --warn:#fbbf24; --warn-bg:#2a2213;
+      --bad:#f87171; --bad-bg:#2a1616; --ok:#4ade80; --ok-bg:#14251a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--fg);
+    font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  main{max-width:1120px;margin:0 auto}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 28px;font-size:15px}
+  h2{font-size:19px;margin:36px 0 12px;letter-spacing:-.01em}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:6px 0}
+  .card.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+  .card.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}
+  .card.ok{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+  .card.warn h3{color:var(--warn)} .card.bad h3{color:var(--bad)} .card.ok h3{color:var(--ok)}
+  table{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+  tr:last-child td{border-bottom:0}
+  code{font:13.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 5px;border-radius:5px}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:7px}
+  .sw.r{background:var(--pos)} .sw.b{background:var(--neg)} .sw.y{background:#eab308} .sw.u{background:#3b82f6}
+  ol,ul{margin:8px 0;padding-left:22px} li{margin:6px 0}
+  .svgborder{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:10px;margin:10px 0}
+  svg{display:block;width:100%;height:auto}
+  .cap{color:var(--muted);font-size:13.5px;margin:10px 2px 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .t{font:14px system-ui,sans-serif;fill:var(--fg)}
+  .ts{font:12px system-ui,sans-serif;fill:var(--muted)}
+  .txs{font:11px system-ui,sans-serif;fill:var(--muted)}
+  .tb{font:600 16px system-ui,sans-serif;fill:var(--fg)}
+  .tm{font:600 14px system-ui,sans-serif;fill:var(--muted)}
+  .wire{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+  .pos{stroke:var(--pos)} .neg{stroke:var(--neg)} .sig{stroke:var(--sig)}
+  .rail{stroke-width:5;stroke-linecap:round}
+  .box{stroke-width:2}
+  .bx-psu{fill:color-mix(in srgb,var(--fg) 5%,transparent);stroke:var(--muted)}
+  .bx-lock{fill:color-mix(in srgb,var(--lock) 12%,transparent);stroke:var(--lock)}
+  .bx-relay{fill:color-mix(in srgb,var(--relay) 12%,transparent);stroke:var(--relay)}
+  .bx-mcu{fill:color-mix(in srgb,var(--sig) 10%,transparent);stroke:var(--sig)}
+  .dot{fill:var(--fg)}
+  @media print{ body{background:#fff;padding:0} .card,.svgborder{break-inside:avoid} }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Bench lock wiring — SARY XG-07E</h1>
+<p class="sub">5 V lock with feedback · relay module on <code>GPIO47</code> · ESP32-S3 testbench image</p>
+
+<h2>1 · Which ground? There is only one</h2>
+
+<div class="card ok">
+  <h3>Short answer: the control-side GND</h3>
+  <p>The relay module has <strong>two unrelated sides</strong>. The GND you connect is the one in the same 3-pin group as <code>VCC</code> and <code>IN</code>. The <code>COM</code>/<code>NO</code>/<code>NC</code> side has <strong>no ground pin</strong> — those are just a switch.</p>
+  <p class="cap" style="margin-top:10px">The headers are labelled by GPIO name, not by a sequential pin number. Ground pins are the ones printed <code>G</code> — one at the end of each header. Any of them works.</p>
+</div>
+
+<div class="svgborder">
+<svg viewBox="0 0 900 340" role="img" aria-label="Three ground points joined into one node">
+  <rect class="box bx-mcu" x="120" y="50" width="170" height="95" rx="12"/>
+  <text class="tb" x="205" y="82" text-anchor="middle">ESP32-S3</text>
+  <text class="t" x="205" y="108" text-anchor="middle">GND</text>
+  <text class="txs" x="205" y="128" text-anchor="middle">any pin marked G</text>
+
+  <rect class="box bx-relay" x="360" y="50" width="190" height="95" rx="12"/>
+  <text class="tb" x="455" y="82" text-anchor="middle">relay module</text>
+  <text class="t" x="455" y="108" text-anchor="middle">GND</text>
+  <text class="txs" x="455" y="128" text-anchor="middle">control side only</text>
+
+  <rect class="box bx-psu" x="620" y="50" width="170" height="95" rx="12"/>
+  <text class="tb" x="705" y="82" text-anchor="middle">5 V PSU</text>
+  <text class="t" x="705" y="108" text-anchor="middle">− terminal</text>
+  <text class="txs" x="705" y="128" text-anchor="middle">charger / power bank</text>
+
+  <line class="rail neg" x1="120" y1="240" x2="790" y2="240"/>
+  <line class="wire neg" x1="205" y1="145" x2="205" y2="240"/>
+  <line class="wire neg" x1="455" y1="145" x2="455" y2="240"/>
+  <line class="wire neg" x1="705" y1="145" x2="705" y2="240"/>
+  <circle class="dot" cx="205" cy="240" r="5"/>
+  <circle class="dot" cx="455" cy="240" r="5"/>
+  <circle class="dot" cx="705" cy="240" r="5"/>
+
+  <text class="ts" x="455" y="272" text-anchor="middle">one electrical node — all three must be wired together</text>
+  <text class="ts" x="455" y="300" text-anchor="middle">the lock's return (NO) also lands here; that is the load, not a reference</text>
+</svg>
+</div>
+
+<div class="card">
+  <h3>What each "ground" actually is</h3>
+  <table>
+    <tr><th>Point</th><th>What it does</th></tr>
+    <tr><td>ESP32 <code>GND</code></td><td>The reference for <code>IN</code>. Without it the module cannot read the signal.</td></tr>
+    <tr><td>Relay <code>GND</code> (control)</td><td>Return for the module's own coil (~70 mA).</td></tr>
+    <tr><td>PSU <code>−</code></td><td>Return for the lock's 1.5 A, and the source that ties the other two together.</td></tr>
+    <tr><td>Relay <code>COM</code>/<code>NO</code>/<code>NC</code></td><td>Not ground. A dry switch. <code>NO</code> goes to PSU − only because that is the lock's return.</td></tr>
+  </table>
+</div>
+
+<div class="card bad">
+  <h3>If the module clicks on one supply and not another</h3>
+  <p>That is almost always the <strong>missing common ground</strong>. A charger is isolated: its − is not connected to the ESP32 unless you run a wire. With no shared 0 V, <code>IN</code> has no reference and the module never switches — even with a perfect 5 V on <code>VCC</code>.</p>
+</div>
+
+<h2>2 · Power path: PSU → lock → relay contact → PSU −</h2>
+
+<div class="svgborder">
+<svg viewBox="0 0 980 470" role="img" aria-label="Power wiring: PSU to lock coil to relay contact to ground, with flyback diode">
+  <line class="rail pos" x1="110" y1="80" x2="840" y2="80"/>
+  <line class="rail neg" x1="110" y1="400" x2="840" y2="400"/>
+  <text class="tm" x="110" y="62" fill="var(--pos)">+5 V rail</text>
+  <text class="txs" x="110" y="438">0 V rail — same node as ESP32 GND and relay GND</text>
+
+  <rect class="box bx-psu" x="50" y="170" width="150" height="140" rx="12"/>
+  <text class="tb" x="125" y="210" text-anchor="middle">5 V PSU</text>
+  <text class="t" x="125" y="238" text-anchor="middle">≥ 2 A</text>
+  <text class="ts" x="125" y="262" text-anchor="middle">separate feed</text>
+  <text class="ts" x="125" y="284" text-anchor="middle">not the board's 5V pin</text>
+  <line class="wire pos" x1="125" y1="170" x2="125" y2="80"/>
+  <line class="wire neg" x1="125" y1="310" x2="125" y2="400"/>
+  <text class="tb" x="136" y="150" fill="var(--pos)">+</text>
+  <text class="tb" x="136" y="345">−</text>
+
+  <line class="wire pos" x1="410" y1="80" x2="410" y2="140"/>
+  <rect class="box bx-lock" x="330" y="140" width="160" height="110" rx="12"/>
+  <text class="tb" x="410" y="176" text-anchor="middle">XG-07E</text>
+  <text class="t" x="410" y="200" text-anchor="middle">electric lock</text>
+  <text class="ts" x="410" y="224" text-anchor="middle">coil = red + black</text>
+
+  <line class="wire neg" x1="410" y1="250" x2="410" y2="290"/>
+
+  <rect x="330" y="290" width="160" height="100" rx="12" fill="none" stroke="var(--relay)" stroke-width="2" stroke-dasharray="7 5"/>
+  <text class="t" x="410" y="322" text-anchor="middle">relay contact</text>
+  <text class="ts" x="410" y="344" text-anchor="middle">COM → NO</text>
+  <text class="txs" x="410" y="366" text-anchor="middle">closed by GPIO47</text>
+  <line class="wire neg" x1="410" y1="390" x2="410" y2="400"/>
+
+  <path class="wire sig" d="M490 140 H590 V178"/>
+  <path class="wire sig" d="M590 218 V250 H490"/>
+  <line x1="566" y1="178" x2="614" y2="178" stroke="var(--sig)" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="566,218 614,218 590,182" fill="var(--sig)"/>
+  <text class="tm" x="628" y="190" fill="var(--sig)">1N4007</text>
+  <text class="ts" x="628" y="212">band → +5 V</text>
+  <text class="txs" x="628" y="232">across the coil</text>
+
+  <text class="ts" x="330" y="445">Energise 500 ms max → bolt retracts → door opens. Power off = locked.</text>
+</svg>
+<p class="cap">The relay sits in the <strong>low side</strong>: the coil always sees +5 V, and the relay connects its other end to 0 V. Use <strong>COM + NO</strong> (not NC) so a power loss leaves the box locked.</p>
+</div>
+
+<h2>3 · Control side: relay module ↔ ESP32-S3</h2>
+
+<div class="svgborder">
+<svg viewBox="0 0 980 360" role="img" aria-label="Control wiring between relay module and ESP32-S3">
+  <text class="txs" x="90" y="40">VCC goes to the PSU +. GND goes to the shared 0 V node. Only IN goes to a GPIO.</text>
+
+  <rect class="box bx-relay" x="90" y="70" width="230" height="210" rx="12"/>
+  <text class="tb" x="205" y="102" text-anchor="middle">relay module</text>
+  <text class="ts" x="205" y="124" text-anchor="middle">control side</text>
+  <text class="ts" x="205" y="152" text-anchor="middle">contacts: COM / NO / NC</text>
+  <text class="t" x="300" y="136" text-anchor="end">VCC</text>
+  <text class="t" x="300" y="206" text-anchor="end">GND</text>
+  <text class="t" x="300" y="276" text-anchor="end">IN</text>
+
+  <rect class="box bx-mcu" x="640" y="70" width="240" height="210" rx="12"/>
+  <text class="tb" x="760" y="102" text-anchor="middle">ESP32-S3</text>
+  <text class="ts" x="760" y="124" text-anchor="middle">testbench image</text>
+  <text class="t" x="660" y="206">GND</text>
+  <text class="t" x="660" y="276">GPIO47</text>
+
+  <line class="wire pos" x1="320" y1="131" x2="560" y2="131"/>
+  <polygon points="574,131 558,124 558,138" fill="var(--pos)"/>
+  <text class="ts" x="582" y="126">+5 V (PSU)</text>
+  <line class="wire neg" x1="320" y1="201" x2="640" y2="201"/>
+  <line class="wire sig" x1="320" y1="271" x2="640" y2="271"/>
+  <circle class="dot" cx="320" cy="131" r="4"/>
+  <circle class="dot" cx="320" cy="201" r="4"/><circle class="dot" cx="640" cy="201" r="4"/>
+  <circle class="dot" cx="320" cy="271" r="4"/><circle class="dot" cx="640" cy="271" r="4"/>
+
+  <text class="txs" x="330" y="320">IN is the only signal wire. The lock's yellow/blue pair never goes here.</text>
+</svg>
+<p class="cap">The module's coil draws ~70 mA at 5 V. On many boards the <code>5V</code> pin is an <em>input</em>, so take <code>VCC</code> from the PSU. Only <code>GND</code> and <code>IN</code> go to the ESP32.</p>
+</div>
+
+<h2>4 · Terminal names on the module</h2>
+
+<div class="grid">
+  <div class="card">
+    <h3>Control side — 3 pins</h3>
+    <table>
+      <tr><th>Pin</th><th>Connect to</th></tr>
+      <tr><td>VCC</td><td>PSU +5 V</td></tr>
+      <tr><td>GND</td><td>shared 0 V node</td></tr>
+      <tr><td>IN</td><td><code>GPIO47</code></td></tr>
+    </table>
+    <p class="cap">This is the GND you asked about: the middle pin of this group.</p>
+  </div>
+
+  <div class="card">
+    <h3>Contact side — 3 screws</h3>
+    <table>
+      <tr><th>Screw</th><th>Silkscreen</th><th>Connect to</th></tr>
+      <tr><td>left</td><td>常开 (NO)</td><td>PSU −</td></tr>
+      <tr><td>middle</td><td>公共端 (COM)</td><td>lock black</td></tr>
+      <tr><td>right</td><td>常闭 (NC)</td><td>nothing</td></tr>
+    </table>
+    <p class="cap">No ground here. Verify with continuity before wiring.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h3>XG-07E wires</h3>
+  <table>
+    <tr><th>Wire</th><th>Meaning</th><th>Connect to</th></tr>
+    <tr><td><span class="sw r"></span>red</td><td>coil</td><td>PSU +</td></tr>
+    <tr><td><span class="sw b"></span>black</td><td>coil</td><td>relay COM</td></tr>
+    <tr><td><span class="sw y"></span>yellow</td><td>feedback switch</td><td>GPIO11 (bench)</td></tr>
+    <tr><td><span class="sw u"></span>blue</td><td>feedback switch</td><td>shared 0 V</td></tr>
+  </table>
+  <p class="cap">Coil polarity doesn't matter. The <strong>diode</strong> does: band to red / +5 V. Feedback is a dry contact — never 5 V into it.</p>
+</div>
+
+<h2>5 · Clamping a wire into the screw terminal</h2>
+
+<div class="svgborder">
+<svg viewBox="0 0 900 330" role="img" aria-label="Screw terminal block with a stripped wire pushed into the middle opening">
+  <rect x="210" y="110" width="480" height="140" rx="12" fill="color-mix(in srgb, var(--fg) 7%, transparent)" stroke="var(--muted)" stroke-width="2"/>
+  <circle cx="300" cy="180" r="30" fill="color-mix(in srgb, var(--fg) 14%, transparent)" stroke="var(--muted)" stroke-width="2"/>
+  <circle cx="450" cy="180" r="30" fill="color-mix(in srgb, var(--fg) 14%, transparent)" stroke="var(--muted)" stroke-width="2"/>
+  <circle cx="600" cy="180" r="30" fill="color-mix(in srgb, var(--fg) 14%, transparent)" stroke="var(--muted)" stroke-width="2"/>
+  <line x1="282" y1="162" x2="318" y2="198" stroke="var(--muted)" stroke-width="4"/>
+  <line x1="432" y1="162" x2="468" y2="198" stroke="var(--muted)" stroke-width="4"/>
+  <line x1="582" y1="162" x2="618" y2="198" stroke="var(--muted)" stroke-width="4"/>
+
+  <line x1="450" y1="14" x2="450" y2="104" stroke="var(--neg)" stroke-width="10" stroke-linecap="round"/>
+  <line x1="450" y1="104" x2="450" y2="150" stroke="#b45309" stroke-width="10" stroke-linecap="round"/>
+  <polygon points="450,162 442,148 458,148" fill="var(--fg)"/>
+
+  <line x1="485" y1="104" x2="485" y2="150" stroke="var(--muted)" stroke-width="1.5"/>
+  <line x1="478" y1="104" x2="492" y2="104" stroke="var(--muted)" stroke-width="1.5"/>
+  <line x1="478" y1="150" x2="492" y2="150" stroke="var(--muted)" stroke-width="1.5"/>
+  <text class="ts" x="502" y="122">6–8 mm bare</text>
+  <text class="txs" x="502" y="142">no copper outside</text>
+
+  <text class="t" x="210" y="90">loosen → strip → push in → tighten</text>
+  <text class="t" x="300" y="285" text-anchor="middle">NO</text>
+  <text class="txs" x="300" y="305" text-anchor="middle">常开</text>
+  <text class="t" x="450" y="285" text-anchor="middle">COM</text>
+  <text class="txs" x="450" y="305" text-anchor="middle">公共端</text>
+  <text class="t" x="600" y="285" text-anchor="middle">NC</text>
+  <text class="txs" x="600" y="305" text-anchor="middle">常闭</text>
+</svg>
+</div>
+
+<div class="card">
+  <h3>Steps</h3>
+  <ol>
+    <li><strong>Loosen</strong> the screw 2–3 turns counter-clockwise. Don't unscrew it all the way out.</li>
+    <li><strong>Strip 6–8 mm</strong> and twist the strands clockwise.</li>
+    <li><strong>Push straight in</strong> to the square opening under the screw. Bare copper inside, none visible outside.</li>
+    <li><strong>Tighten</strong> firmly — the clamp must bite copper, not insulation.</li>
+    <li><strong>Tug</strong> gently to confirm it holds.</li>
+  </ol>
+</div>
+
+<h2>6 · Safety and test order</h2>
+
+<div class="card bad">
+  <h3>500 ms is a hard limit</h3>
+  <p>The XG-07E is rated <strong>0.8 A, max 500 ms energise</strong>. Menu <code>4</code> pulses 1 s and 2 s — too long. Use <code>P</code> (serial) or <code>A</code> (keypad): a single 1200 ms pulse.</p>
+  <p>Measured on the bench: the bolt retracts <strong>~900 ms</strong> after energising and re-latches <strong>~1.35 s</strong> after release. At 500 ms it does not move at all, so this lock is running over its rating every open — keep opens rare.</p>
+</div>
+
+<div class="grid">
+  <div class="card warn">
+    <h3>Do not</h3>
+    <ul>
+      <li>Feed 5 V into the yellow/blue pair.</li>
+      <li>Power the lock or the module from the board's <code>5V</code> pin.</li>
+      <li>Omit the common ground between PSU, module and board.</li>
+      <li>Use <code>NC</code> — the box must lock when unpowered.</li>
+      <li>Hold the coil on while the bolt is blocked.</li>
+    </ul>
+  </div>
+
+  <div class="card ok">
+    <h3>Order</h3>
+    <ol>
+      <li>Confirm <strong>5 V</strong> across the module's VCC–GND.</li>
+      <li>Confirm a wire from PSU − to <strong>ESP32 GND</strong>.</li>
+      <li>Tap <code>P</code>: one click, hook retracts.</li>
+      <li>Read the feedback trace: <code>LOCKED → OPEN → LOCKED</code>.</li>
+    </ol>
+  </div>
+</div>
+
+<h2>7 · Supply notes</h2>
+
+<div class="card warn">
+  <table>
+    <tr><th>Source</th><th>Reality</th></tr>
+    <tr><td>Laptop USB-A</td><td>0.5–0.9 A — below the lock's 1.5 A</td></tr>
+    <tr><td>USB-C charger, cut cable</td><td>0 V: a C port needs a CC pull-down before it outputs</td></tr>
+    <tr><td>USB-A charger / power bank 2 A</td><td>works</td></tr>
+  </table>
+  <p class="cap" style="margin-top:10px">Always meter VCC–GND at the module after changing supplies. A "no click" after a supply swap is nearly always 0 V or a missing ground.</p>
+</div>
+
+<h2>8 · No serial output?</h2>
+
+<div class="card">
+  <p>The board has two USB-C sockets. The <strong>UART</strong> one carries only the ROM bootloader text; the app's <code>Serial</code> goes out the <strong>USB</strong> (native) socket. If you see <code>ESP-ROM:...</code> and then silence, the cable is in the wrong socket.</p>
+</div>
+
+<p class="cap">Bench only. The production image drives the relay on <code>GPIO18</code>; <code>GPIO47</code> and the lock sense exist only in the testbench build.</p>
+
+</main>
+</body>
+</html>

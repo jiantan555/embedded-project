@@ -340,6 +340,10 @@ void showMenu() {
   Serial.println(" K Raw keypad matrix (row/col)");
   Serial.println(" 3 Active buzzer");
   Serial.println(" 4 Relay / solenoid (safe boot, pulses, clamp)");
+  Serial.println(" P Lock pulse 1200 ms (XG-07E needs ~900 ms)");
+  Serial.println(" A Lock pulse 1200 ms (same, from the keypad)");
+  Serial.println(" B Lock sense monitor (GPIO11 feedback)");
+  Serial.println(" D DIAGNOSTIC 1 s pulse (over spec, one shot)");
   Serial.println(" 5 Wi-Fi + SNTP");
   Serial.println(" 6 Relay HTTPS reachability + device auth");
   Serial.println(" 7 Telegram test message");
@@ -451,6 +455,75 @@ void testRelay() {
   relayWrite(false);
   Serial.println("[relay] done; relay is inactive");
   lcdShow("Relay OFF", "safe state");
+}
+
+// XG-07E style miniature locks are rated for a 500 ms energise pulse; menu 4
+// holds the relay far longer. This is the safe bench pulse for a real lock.
+const char *lockState(int level) { return level == TB_LOCK_SENSE_LOCKED ? "LOCKED" : "OPEN"; }
+
+void testLockPulse() {
+  Serial.println("[test] lock pulse + sense trace (1200 ms)");
+  relayWrite(false);
+  delay(300);
+
+  int last = digitalRead(TB_LOCK_SENSE);
+  const uint32_t t_start = millis();
+  Serial.printf("[lock] t=0 sense=%s relay=%d\n", lockState(last), digitalRead(TB_RELAY_PIN));
+
+  // 4 s window at 50 ms, relay closes at 500 ms and opens 1200 ms later.
+  for (int i = 1; i <= 80; i++) {
+    if (i == 10) {
+      relayWrite(true);
+      Serial.printf("[lock] t=%lu relay ON level=%d\n",
+                    static_cast<unsigned long>(millis() - t_start), digitalRead(TB_RELAY_PIN));
+    }
+    if (i == 34) {
+      relayWrite(false);
+      Serial.printf("[lock] t=%lu relay OFF level=%d\n",
+                    static_cast<unsigned long>(millis() - t_start), digitalRead(TB_RELAY_PIN));
+    }
+    delay(50);
+    const int level = digitalRead(TB_LOCK_SENSE);
+    if (level != last) {
+      Serial.printf("[lock] t=%lu sense=%s\n", static_cast<unsigned long>(millis() - t_start),
+                    lockState(level));
+      last = level;
+    }
+  }
+
+  relayWrite(false);
+  const int after = digitalRead(TB_LOCK_SENSE);
+  Serial.printf("[lock] done; final sense=%s\n", lockState(after));
+  if (after == last && last != TB_LOCK_SENSE_LOCKED) {
+    Serial.println("[lock] the switch never closed: does the hook physically move? is the relay clicking?");
+  }
+  lcdShow("Lock done", "S = menu");
+}
+
+void testLockSense() {
+  Serial.printf("[test] lock sense monitor: GPIO%d, pull-up, closed = LOCKED\n", TB_LOCK_SENSE);
+  Serial.println("[sense] push the bolt in and out; S stops");
+  int last = -1;
+  uint32_t last_print = 0;
+  while (true) {
+    const int level = digitalRead(TB_LOCK_SENSE);
+    if (level != last) {
+      Serial.printf("[sense] level=%d -> %s\n", level, lockState(level));
+      last = level;
+    } else if (millis() - last_print > 5000) {
+      Serial.printf("[sense] still %s (level=%d)\n", lockState(level), level);
+      last_print = millis();
+    }
+    char key = keypad.getKey();
+    if (!key) {
+      key = serialKey();
+    }
+    if (key == 'S') {
+      break;
+    }
+    delay(20);
+  }
+  Serial.println("[sense] stopped");
 }
 
 void testWifi() {
@@ -754,6 +827,15 @@ void handleMenuKey(char key) {
     case 'U':
       testStatus();
       break;
+    case 'P':
+      testLockPulse();
+      break;
+    case 'A':
+      testLockPulse();
+      break;
+    case 'B':
+      testLockSense();
+      break;
     case 'L':
       lcd_page = static_cast<uint8_t>((lcd_page + 2) % 3);
       drawMenu();
@@ -886,12 +968,16 @@ void tickLive() {
 
 void setup() {
   // Safety first: the relay must be inactive before anything else runs.
-  pinMode(TB_RELAY_PIN, OUTPUT);
+  // Open-drain: the module's input has its own 5 V pull-up. Driving this pin
+  // to 3.3 V only half-turns the opto input and makes the coil buzz; releasing
+  // it (INPUT) lets the module pull IN to 5 V and switch cleanly off.
+  pinMode(TB_RELAY_PIN, OUTPUT_OPEN_DRAIN);
   digitalWrite(TB_RELAY_PIN, relayInactiveLevel());
   pinMode(TB_BUZZER_PIN, OUTPUT);
   buzzerWrite(false);
   pinMode(TB_STATUS_LED, OUTPUT);
   digitalWrite(TB_STATUS_LED, LOW);
+  pinMode(TB_LOCK_SENSE, INPUT_PULLUP);
 
   Serial.begin(115200);
   delay(200);

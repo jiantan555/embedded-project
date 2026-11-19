@@ -48,6 +48,13 @@
 #define TB_BUZZER_PIN 21
 #define TB_BUZZER_ACTIVE_HIGH 1
 
+// XG-07E lock feedback: the yellow/blue pair is a dry micro-switch that is
+// closed when the bolt is extended (locked). Wire yellow -> this GPIO and
+// blue -> GND; the internal pull-up makes locked = LOW, unlocked = HIGH.
+// Bench-only: the production image has no lock sensor.
+#define TB_LOCK_SENSE 11
+#define TB_LOCK_SENSE_LOCKED LOW
+
 // 16x2 I2C LCD (PCF8574 backpack, default address 0x27).
 // GPIO9/10 are free after the keypad block (adjacent on J1 pins 15-16).
 #define TB_LCD_I2C_ADDR 0x27

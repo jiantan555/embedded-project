@@ -108,6 +108,25 @@ is the only normal 429. Device and admin authentication must remain protected.
 - [ ] ESP32 static host remains GET-only and serves no admin/image/write route.
 - [ ] `firmware/src/web_assets.h` is regenerated after web asset changes.
 
+## Bench test image
+
+`firmware/src/testbench_main.cpp` (`pio run -d firmware -e testbench`, ESP32-S3
+N16R8, native USB on `/dev/ttyACM0`) is bench-only and never part of the
+production image. It must never print a PIN.
+
+- Keypad ribbon: consecutive J1 pins 4–12 = GPIO4/5/6/7/15/16/17/18/8; the row
+  wires run bottom-to-top, so logical rows are GPIO8/18/17/16/15.
+- Relay GPIO47 is driven **open-drain**: the 5 V module only half-turns on a
+  3.3 V high and the coil buzzes. Its `VCC` comes from the external 5 V feed,
+  never the board's `5V` pin, and PSU −, relay GND and ESP32 GND are one node.
+- Lock feedback (SARY XG-07E yellow/blue) → GPIO11, blue → GND; closed = locked.
+- Use `P` (serial) or `A` (keypad) for a 1200 ms lock pulse. Never menu `4`
+  with a 500 ms-rated lock.
+- Measured on the XG-07E: the bolt retracts ~900 ms after energising and
+  re-latches ~1.35 s after release.
+- Wiring diagrams: `docs/lock-wiring.html`. Session notes:
+  `docs/bench-lock-session.md`.
+
 ## Ask before
 
 - Moving PIN authority from the board to Node.
