@@ -5,7 +5,7 @@ Python package ใน repository
 
 ## 1. สิ่งที่ต้องมี
 
-- Node.js 20+
+- Node.js 22+
 - PlatformIO Core สำหรับ ESP32
 - cloudflared สำหรับ HTTPS ให้หน้าโทรศัพท์เข้าถึงกล้อง
 - Telegram bot และ admin chat id หากใช้การแจ้งเตือนจริง
@@ -44,7 +44,7 @@ npm run dev
 Invoke-RestMethod http://localhost:8001/healthz
 ```
 
-สถานะ runtime ถูกเก็บที่ `data/node-relay.json` ซึ่งอยู่ใน `.gitignore`
+สถานะ runtime ถูกเก็บที่ `data/node-relay.sqlite` ซึ่งอยู่ใน `.gitignore` โดย relay จะ migrate จาก `data/node-relay.json` เดิมให้อัตโนมัติเมื่อเริ่มครั้งแรก
 และต้องไม่มี PIN หรือ token อยู่ในไฟล์นี้
 
 ## 4. รัน Next.js dashboard

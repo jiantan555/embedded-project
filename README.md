@@ -14,7 +14,7 @@
 
 ## เริ่มต้นใช้งาน
 
-ต้องใช้ Node.js 20+ และ PlatformIO สำหรับ firmware
+ต้องใช้ Node.js 22+ และ PlatformIO สำหรับ firmware (relay ใช้ `node:sqlite` ในตัว)
 
 ```powershell
 Copy-Item .env.example .env

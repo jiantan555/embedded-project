@@ -215,30 +215,12 @@
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", "Opens per day for the last 14 days");
 
-    const defs = document.createElementNS(ns, "defs");
-    const gradient = document.createElementNS(ns, "linearGradient");
-    gradient.setAttribute("id", "barGradient");
-    gradient.setAttribute("x1", "0");
-    gradient.setAttribute("y1", "0");
-    gradient.setAttribute("x2", "0");
-    gradient.setAttribute("y2", "1");
-    const stop1 = document.createElementNS(ns, "stop");
-    stop1.setAttribute("offset", "0%");
-    stop1.setAttribute("stop-color", "#55e6a4");
-    const stop2 = document.createElementNS(ns, "stop");
-    stop2.setAttribute("offset", "100%");
-    stop2.setAttribute("stop-color", "#1f9e6b");
-    gradient.appendChild(stop1);
-    gradient.appendChild(stop2);
-    defs.appendChild(gradient);
-    svg.appendChild(defs);
-
     const baseline = document.createElementNS(ns, "line");
     baseline.setAttribute("x1", padLeft);
     baseline.setAttribute("x2", width - padRight);
     baseline.setAttribute("y1", height - padBottom);
     baseline.setAttribute("y2", height - padBottom);
-    baseline.setAttribute("stroke", "#243651");
+    baseline.setAttribute("class", "chart-baseline");
     svg.appendChild(baseline);
 
     series.forEach((item, index) => {

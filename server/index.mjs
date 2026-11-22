@@ -1,6 +1,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,13 +12,21 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "change-me-admin-token";
 const DEVICE_TOKEN = process.env.DEVICE_TOKEN || "change-me-device-token";
 const ONLINE_WINDOW_S = Number(process.env.ONLINE_WINDOW_S || 60);
 const COMMAND_TTL_S = Number(process.env.COMMAND_TTL_S || 60);
-const DB_FILE = process.env.NODE_DB_FILE || path.join(ROOT, "data", "node-relay.json");
+const DB_FILE = process.env.NODE_DB_FILE || path.join(ROOT, "data", "node-relay.sqlite");
+const LEGACY_DB_FILE = path.join(ROOT, "data", "node-relay.json");
 
 const sessions = new Map();
 const pendingAcks = new Map();
 const commandTypes = new Map();
 let commandQueue = [];
 let commandWaiters = [];
+let db;
+
+function transaction(work) {
+  db.exec("BEGIN");
+  try { const result = work(); db.exec("COMMIT"); return result; }
+  catch (error) { db.exec("ROLLBACK"); throw error; }
+}
 
 const emptyState = () => ({
   events: [],
@@ -31,17 +40,58 @@ let state = emptyState();
 let saveTimer;
 
 async function loadState() {
-  try { state = JSON.parse(await fs.readFile(DB_FILE, "utf8")); }
-  catch { state = emptyState(); }
-  commandQueue = Array.isArray(state.commands) ? state.commands : [];
+  await fs.mkdir(path.dirname(DB_FILE), { recursive: true });
+  db = new DatabaseSync(DB_FILE);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, type TEXT NOT NULL, device_id TEXT NOT NULL, detail TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS telemetry (id INTEGER PRIMARY KEY CHECK (id = 1), ts INTEGER NOT NULL, payload TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS acks (command_id TEXT PRIMARY KEY, payload TEXT NOT NULL, acked_at INTEGER NOT NULL);
+  `);
+  const stored = db.prepare("SELECT value FROM meta WHERE key = 'runtime'").get();
+  if (stored) state = JSON.parse(stored.value);
+  else {
+    try { state = JSON.parse(await fs.readFile(LEGACY_DB_FILE, "utf8")); }
+    catch { state = emptyState(); }
+    const migrate = () => transaction(() => {
+      db.prepare("DELETE FROM events").run();
+      for (const item of state.events || []) db.prepare("INSERT INTO events (id, ts, type, device_id, detail) VALUES (?, ?, ?, ?, ?)").run(item.id, item.ts, item.type, item.device_id || DEVICE_ID, JSON.stringify(item.detail || {}));
+      if (state.telemetry) db.prepare("INSERT OR REPLACE INTO telemetry (id, ts, payload) VALUES (1, ?, ?)").run(state.telemetry.ts, JSON.stringify(state.telemetry.payload || {}));
+      db.prepare("DELETE FROM commands").run();
+      for (const item of state.commands || []) db.prepare("INSERT INTO commands (id, type, payload, ts) VALUES (?, ?, ?, ?)").run(item.id, item.type, JSON.stringify(item.payload || {}), item.ts);
+      db.prepare("DELETE FROM acks").run();
+      for (const [commandId, item] of Object.entries(state.acks || {})) db.prepare("INSERT INTO acks (command_id, payload, acked_at) VALUES (?, ?, ?)").run(commandId, JSON.stringify(item), item.acked_at || now());
+      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('runtime', ?)").run(JSON.stringify({ lastSeen: state.lastSeen || null, lastStatus: state.lastStatus || null, faceOverrideUntil: state.faceOverrideUntil || null }));
+    });
+    migrate();
+  }
+  const telemetry = db.prepare("SELECT ts, payload FROM telemetry WHERE id = 1").get();
+  const events = db.prepare("SELECT id, ts, type, device_id, detail FROM events ORDER BY ts DESC, id DESC LIMIT 500").all();
+  const commands = db.prepare("SELECT id, type, payload, ts FROM commands ORDER BY ts ASC").all();
+  const acks = Object.fromEntries(db.prepare("SELECT command_id, payload, acked_at FROM acks").all().map((row) => [row.command_id, { ...JSON.parse(row.payload), acked_at: row.acked_at }]));
+  const runtime = stored ? JSON.parse(stored.value) : state;
+  state = { ...emptyState(), ...runtime, telemetry: telemetry ? { ts: telemetry.ts, payload: JSON.parse(telemetry.payload) } : state.telemetry || null, events: events.map((item) => ({ ...item, detail: JSON.parse(item.detail) })), commands, acks };
+  commandQueue = commands;
 }
 
 function persistSoon() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     state.commands = commandQueue;
-    await fs.mkdir(path.dirname(DB_FILE), { recursive: true });
-    await fs.writeFile(DB_FILE, JSON.stringify(state, null, 2), "utf8");
+    const save = () => transaction(() => {
+      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('runtime', ?)").run(JSON.stringify({ lastSeen: state.lastSeen || null, lastStatus: state.lastStatus || null, faceOverrideUntil: state.faceOverrideUntil || null }));
+      db.prepare("DELETE FROM events").run();
+      for (const item of state.events.slice(0, 500)) db.prepare("INSERT INTO events (id, ts, type, device_id, detail) VALUES (?, ?, ?, ?, ?)").run(item.id, item.ts, item.type, item.device_id || DEVICE_ID, JSON.stringify(item.detail || {}));
+      db.prepare("DELETE FROM telemetry").run();
+      if (state.telemetry) db.prepare("INSERT INTO telemetry (id, ts, payload) VALUES (1, ?, ?)").run(state.telemetry.ts, JSON.stringify(state.telemetry.payload || {}));
+      db.prepare("DELETE FROM commands").run();
+      for (const item of commandQueue) db.prepare("INSERT INTO commands (id, type, payload, ts) VALUES (?, ?, ?, ?)").run(item.id, item.type, JSON.stringify(item.payload || {}), item.ts);
+      db.prepare("DELETE FROM acks").run();
+      for (const [commandId, item] of Object.entries(state.acks || {})) db.prepare("INSERT INTO acks (command_id, payload, acked_at) VALUES (?, ?, ?)").run(commandId, JSON.stringify(item), item.acked_at || now());
+    });
+    save();
   }, 40);
 }
 
@@ -141,7 +191,7 @@ async function handle(req, res) {
       const payload = await body(req);
       if (!payload?.command_id || !["ok", "error"].includes(payload.status)) return json(res, 422, { detail: "invalid ack" });
       const duplicate = Boolean(state.acks[payload.command_id]); state.acks[payload.command_id] ||= { ...payload, acked_at: now() }; state.lastSeen = now();
-      if (payload.result && commandTypes.get(payload.command_id) === "status") state.lastStatus = payload.result;
+      if (payload.result && commandTypes.get(payload.command_id) === "status") state.lastStatus = { ...(state.lastStatus || {}), ...payload.result };
       persistSoon();
       const resolve = pendingAcks.get(payload.command_id); if (resolve) resolve(payload);
       return json(res, 200, { ok: true, duplicate, resolved: Boolean(resolve) });
@@ -165,8 +215,9 @@ async function handle(req, res) {
   if (route === "telemetry" && req.method === "GET") return json(res, 200, { success: true, device_id: DEVICE_ID, box_id: DEVICE_ID, online: online(), last_seen: state.lastSeen, latest: state.telemetry });
   if (route === "status" && req.method === "GET") {
     let live = state.lastStatus;
-    if (online()) { try { const ack = await enqueueAndWait("status", {}, 5000); if (ack.status === "ok") { live = ack.result; state.lastStatus = live; persistSoon(); } } catch {} }
-    return json(res, 200, { success: true, online: online(), last_seen: state.lastSeen, status: live, last_known: state.lastStatus, face_override_until: state.faceOverrideUntil || null, allow_emergency_open: process.env.ALLOW_EMERGENCY_OPEN === "true", device_id: DEVICE_ID, box_id: DEVICE_ID });
+    if (online()) { try { const ack = await enqueueAndWait("status", {}, 5000); if (ack.status === "ok") { live = ack.result; state.lastStatus = { ...(state.lastStatus || {}), ...ack.result }; persistSoon(); } } catch {} }
+    const snapshot = { ...(state.lastStatus || {}), ...(live || {}) };
+    return json(res, 200, { success: true, online: online(), last_seen: state.lastSeen, status: snapshot, last_known: state.lastStatus, face_override_until: state.faceOverrideUntil || null, allow_emergency_open: process.env.ALLOW_EMERGENCY_OPEN === "true", device_id: DEVICE_ID, box_id: DEVICE_ID });
   }
   if (route === "events" && req.method === "GET") return json(res, 200, { success: true, events: state.events.slice(0, Number(url.searchParams.get("limit") || 50)), next_before: null });
   if (route === "stats" && req.method === "GET") {

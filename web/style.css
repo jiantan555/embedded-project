@@ -1,16 +1,4 @@
-:root {
-  --bg: #070d17;
-  --panel: #101a2b;
-  --panel-2: #16233a;
-  --line: #243651;
-  --text: #e8eefc;
-  --muted: #93a4c0;
-  --accent: #48d597;
-  --accent-2: #2bb5ff;
-  --danger: #ff6b6b;
-  --warn: #ffc857;
-  --radius: 18px;
-}
+:root { --background: #f8fafc; --card: #ffffff; --border: #e2e8f0; --foreground: #111827; --muted: #64748b; --primary: #1d4ed8; --radius: 10px; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -18,9 +6,9 @@
 html, body {
   margin: 0;
   min-height: 100%;
-  background: radial-gradient(1200px 700px at 50% -10%, #15233b 0%, var(--bg) 60%);
-  color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Sarabun, "Noto Sans Thai", Tahoma, sans-serif;
 }
 
 body {
@@ -56,31 +44,29 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
+  background: var(--primary);
 }
 
 .ghost {
   color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 8px 12px;
   text-decoration: none;
   cursor: pointer;
   font: inherit;
 }
-.ghost:hover { color: var(--text); border-color: #38527a; }
+.ghost:hover { color: var(--foreground); border-color: var(--primary); }
 .small { font-size: 12px; padding: 6px 10px; }
 
 .camera-wrap {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: #050a12;
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
 }
 
 .camera-wrap video {
@@ -98,8 +84,8 @@ body {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 1.5px;
-  color: #06120c;
-  background: var(--accent);
+  color: var(--primary-foreground, #fff);
+  background: var(--primary);
   padding: 4px 8px;
   border-radius: 999px;
 }
@@ -121,8 +107,8 @@ body {
 .camera-message p { margin: 0; max-width: 30ch; line-height: 1.45; }
 
 .pin-panel {
-  background: linear-gradient(180deg, var(--panel), #0d1626);
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
   display: flex;
@@ -137,8 +123,7 @@ body {
   letter-spacing: 0.28em;
   padding: 8px 0 4px;
   min-height: 1.3em;
-  color: var(--text);
-  text-shadow: 0 0 24px rgba(72, 213, 151, 0.18);
+  color: var(--foreground);
 }
 
 .status {
@@ -149,9 +134,7 @@ body {
   color: var(--muted);
   padding: 0 8px;
 }
-.status.ok { color: var(--accent); font-weight: 700; }
-.status.bad { color: var(--danger); }
-.status.warn { color: var(--warn); }
+.status.ok, .status.bad, .status.warn { color: var(--primary); font-weight: 700; }
 
 .keypad {
   display: grid;
@@ -161,9 +144,9 @@ body {
 
 .keypad button {
   appearance: none;
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--panel-2), #111c2f);
-  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
   border-radius: 14px;
   min-height: 58px;
   font-size: 22px;
@@ -173,14 +156,14 @@ body {
   transition: transform 0.06s ease, border-color 0.15s ease, background 0.15s ease;
   touch-action: manipulation;
 }
-.keypad button:hover { border-color: #3d5d8d; }
+.keypad button:hover { border-color: var(--primary); }
 .keypad button:active { transform: translateY(1px) scale(0.99); }
 .keypad button:disabled { opacity: 0.45; cursor: not-allowed; }
 .key-muted { color: var(--muted); font-size: 15px !important; }
 .key-ok {
-  background: linear-gradient(180deg, #55e6a4, #27b97a) !important;
-  color: #04140c !important;
-  border-color: #6cf0b7 !important;
+  background: var(--primary) !important;
+  color: #fff !important;
+  border-color: var(--primary) !important;
   font-size: 17px !important;
   letter-spacing: 0.08em;
 }
