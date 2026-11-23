@@ -15,6 +15,7 @@ namespace {
 
 uint32_t nextWifiAttempt = 0;
 bool webStarted = false;
+uint8_t wifiFailures = 0;
 
 void driveRelay(bool active) {
   const int level = RELAY_ACTIVE_LOW ? (active ? LOW : HIGH) : (active ? HIGH : LOW);
@@ -22,22 +23,33 @@ void driveRelay(bool active) {
 }
 
 bool connectWiFi() {
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
   WiFi.persistent(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  Serial.print("[wifi] connecting");
-  const uint32_t started = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - started < WIFI_CONNECT_TIMEOUT_MS) {
-    delay(250);
-    Serial.print('.');
+  WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);  // modem sleep loses beacons on weak/cheap APs
+  // Three reset-and-retry attempts: a stuck association (WL_IDLE_STATUS or
+  // NO_AP_FOUND) needs the radio restarted, not another begin().
+  const uint32_t per_attempt = WIFI_CONNECT_TIMEOUT_MS / 3;
+  for (int attempt = 1; attempt <= 3; attempt++) {
+    WiFi.disconnect(true, true);
+    delay(300);
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    Serial.printf("[wifi] connecting (attempt %d/3)", attempt);
+    const uint32_t started = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - started < per_attempt) {
+      delay(250);
+      Serial.print('.');
+    }
+    Serial.println();
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.printf("[wifi] connected %s rssi=%d (attempt %d)\n",
+                    WiFi.localIP().toString().c_str(), WiFi.RSSI(), attempt);
+      return true;
+    }
+    Serial.printf("[wifi] attempt %d failed status=%d\n", attempt,
+                  static_cast<int>(WiFi.status()));
   }
-  Serial.println();
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("[wifi] connected %s rssi=%d\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
-    return true;
-  }
-  Serial.println("[wifi] connect timeout; will retry");
+  Serial.println("[wifi] connect failed; retrying in the loop");
   return false;
 }
 
@@ -59,15 +71,33 @@ void syncTime() {
 
 bool ensureWiFi() {
   if (WiFi.status() == WL_CONNECTED) {
+    wifiFailures = 0;
     return true;
   }
   if (millis() < nextWifiAttempt) {
     return false;
   }
   Serial.println("[wifi] reconnecting");
-  WiFi.reconnect();
+  if (wifiFailures < 6) {
+    WiFi.reconnect();
+  } else {
+    // reconnect() alone can stay stuck after a beacon timeout; reset the radio.
+    WiFi.disconnect(true, true);
+    delay(300);
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    wifiFailures = 0;
+  }
+  wifiFailures++;
   nextWifiAttempt = millis() + WIFI_RETRY_MS;
   return false;
+}
+
+void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+  if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    Serial.printf("[wifi] disconnect reason=%u\n",
+                  static_cast<unsigned>(info.wifi_sta_disconnected.reason));
+  }
 }
 
 }  // namespace
@@ -83,6 +113,7 @@ void setup() {
 
   pinStore.begin();
   Serial.printf("Smart parcel box %s\n", BOX_ID);
+  WiFi.onEvent(onWifiEvent);
 
   if (connectWiFi()) {
     web_server_start();
