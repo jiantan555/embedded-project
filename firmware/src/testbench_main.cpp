@@ -193,36 +193,71 @@ String makeWrongPin(const String &pin) {
 
 // ---------- network ----------
 
+namespace {
+void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+  if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    Serial.printf("[wifi] disconnect reason=%u\n",
+                  static_cast<unsigned>(info.wifi_sta_disconnected.reason));
+  } else if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+    Serial.println("[wifi] associated");
+  } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+    Serial.printf("[wifi] got ip %s\n", WiFi.localIP().toString().c_str());
+  }
+}
+}  // namespace
+
 bool wifiConnect(uint32_t timeout_ms) {
+  static bool eventsHooked = false;
+  if (!eventsHooked) {
+    eventsHooked = true;
+    WiFi.onEvent(onWifiEvent);
+  }
   if (WiFi.status() == WL_CONNECTED) {
     return true;
   }
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
   WiFi.persistent(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.setAutoReconnect(true);
+  for (int attempt = 1; attempt <= 3; attempt++) {
+    // A stuck WL_IDLE_STATUS (seen with this WPA/WPA2 mixed AP) needs a full
+    // radio reset before re-issuing begin().
+    WiFi.disconnect(true, true);
+    delay(300);
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
 
-  Serial.print("[wifi] connecting");
-  lcdShow("WiFi connecting", String(WIFI_SSID));
-  const uint32_t start = millis();
-  uint32_t last_dot = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < timeout_ms) {
-    delay(200);
-    if (millis() - last_dot >= 1000) {
-      last_dot = millis();
-      Serial.print('.');
+    Serial.printf("[wifi] attempt %d/3", attempt);
+    lcdShow("WiFi connecting", String(WIFI_SSID));
+    const uint32_t start = millis();
+    uint32_t last_dot = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < timeout_ms) {
+      delay(200);
+      if (millis() - last_dot >= 1000) {
+        last_dot = millis();
+        Serial.print('.');
+      }
     }
-  }
-  Serial.println();
+    Serial.println();
 
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("[wifi] connected ip=%s rssi=%d\n",
-                  WiFi.localIP().toString().c_str(), WiFi.RSSI());
-    lcdShow("WiFi OK", WiFi.localIP().toString());
-    return true;
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.printf("[wifi] connected ip=%s rssi=%d (attempt %d)\n",
+                    WiFi.localIP().toString().c_str(), WiFi.RSSI(), attempt);
+      lcdShow("WiFi OK", WiFi.localIP().toString());
+      return true;
+    }
+    Serial.printf("[wifi] attempt %d failed status=%d\n", attempt,
+                  static_cast<int>(WiFi.status()));
   }
-  Serial.println("[wifi] FAILED (check secrets.h / router)");
+  Serial.println("[wifi] FAILED after 3 attempts (check secrets.h / router)");
   lcdShow("WiFi FAILED", "check secrets.h");
+  // Diagnostic: what the radio can see. SSIDs are broadcast; no secrets here.
+  const int found = WiFi.scanNetworks();
+  Serial.printf("[wifi] scan: %d network(s)\n", found);
+  for (int i = 0; i < found && i < 12; i++) {
+    Serial.printf("[wifi]   %-24s rssi=%3d ch=%2d enc=%d\n", WiFi.SSID(i).c_str(),
+                  WiFi.RSSI(i), WiFi.channel(i), static_cast<int>(WiFi.encryptionType(i)));
+  }
+  WiFi.scanDelete();
   return false;
 }
 
