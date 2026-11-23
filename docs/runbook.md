@@ -120,7 +120,7 @@ cloudflared tunnel --url http://localhost:8001
 - [ ] dashboard แสดง online และ telemetry ล่าสุด
 - [ ] PIN ถูกส่งจากบอร์ดไป Telegram ไม่ผ่าน Node state/UI
 - [ ] wrong PIN ทำให้เกิด lockout บนบอร์ด
-- [ ] vision/no-face/network failure fail closed
+- [ ] mobile MediaPipe no-face/camera/network failure fail closed
 - [ ] unlock สำเร็จต้องรอ ack จากบอร์ด
 - [ ] emergency unlock ปิดไว้เป็นค่าเริ่มต้น
 - [ ] ไม่มี `.env`, `secrets.h`, PIN หรือ evidence binary ใน git
@@ -133,3 +133,38 @@ node scripts/build_web_assets.mjs --check
 npm.cmd run lint --prefix frontend
 npm.cmd run build --prefix frontend
 ```
+
+## Quick start: รันระบบทุกครั้ง
+
+เปิด 3 terminals จากโฟลเดอร์ root ของ repository
+
+Terminal 1 — Backend relay (`8001`):
+
+```powershell
+cd server
+npm install
+npm run dev
+```
+
+Terminal 2 — Fake board:
+
+```powershell
+$env:DEVICE_TOKEN = "<same-device-token>"
+node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8001 --device-token $env:DEVICE_TOKEN --show-pin
+```
+
+Terminal 3 — Next.js (`8002`):
+
+```powershell
+cd frontend
+npm install
+npm.cmd run dev -- -p 8002
+```
+
+เปิดกล้องที่:
+
+```text
+http://localhost:8002/camera
+```
+
+Backend ใช้ `8001` และ Next.js ใช้ `8002` เสมอ

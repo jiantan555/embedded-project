@@ -26,7 +26,7 @@ No second backend runtime and no MQTT.
 - The Node API Hub queues commands, authenticates devices, receives ack/telemetry, and exposes owner APIs.
 - The API Hub does not require the adapter to be an ESP32 or know its internal protocol.
 - Next.js renders the owner/admin dashboard and proxies `/relay-api` to Node.
-- Images and face-presence checks remain on the relay boundary; firmware never handles image bytes.
+- Face-presence detection runs in the mobile camera webpage with MediaPipe; the webpage sends the boolean result and short-lived camera snapshots to the relay. The relay keeps only the latest snapshot in memory for the authenticated Dashboard, and firmware never handles image bytes.
 
 ## 4. Security invariants
 
@@ -34,7 +34,7 @@ No second backend runtime and no MQTT.
 2. Node never creates, stores, logs, returns, or displays a PIN.
 3. Device routes require `X-Device-Token`.
 4. Admin routes require a session cookie with CSRF or a protected bearer token.
-5. Vision errors, timeouts, offline state, and unknown state fail closed.
+5. No-face, camera/model errors, offline state, and unknown state fail closed in the mobile webpage.
 6. Unlock duration is clamped to 1000–8000 ms on Node and ESP32.
 7. Each command has a unique id, timestamp, TTL, ack, and board dedupe.
 8. Emergency unlock is disabled by default, audited, rate-limited, confirmed, and alerted.
@@ -134,7 +134,7 @@ docs/                  Operations and demo documentation
 
 ## 10. Definition of done
 
-- Node API Hub starts on port 8000 and health returns `ok`.
+- Node API Hub starts on port 8001 and health returns `ok`.
 - Next.js build/type-check passes.
 - Any device adapter or fake device can poll, receive commands, ack, and post telemetry.
 - Dashboard shows online state, door/lock/PIN state, telemetry, stats, and events.

@@ -159,7 +159,8 @@
       form.append("pin", state.pin);
       form.append("image", blob, "frame.jpg");
 
-      const response = await fetch("/api/v1/unlock-request", { method: "POST", body: form });
+      const relayBase = new URLSearchParams(window.location.search).get("relay_api") || "";
+      const response = await fetch(`${relayBase.replace(/\/$/, "")}/api/v1/unlock-request`, { method: "POST", body: form });
       let body = null;
       try {
         body = await response.json();

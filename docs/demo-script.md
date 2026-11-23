@@ -52,7 +52,7 @@ lock state และ firmware ไปยัง Node relay
 
 ## 6. Fail closed
 
-ทดสอบบอร์ดออฟไลน์, ack timeout, vision unavailable และ no-face ทุกกรณีต้อง
+ทดสอบบอร์ดออฟไลน์, ack timeout, กล้องหรือ MediaPipe ใช้งานไม่ได้ และ no-face ทุกกรณีต้อง
 ไม่ปลดล็อกตู้
 
 ## 7. Emergency open

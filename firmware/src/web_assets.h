@@ -4,53 +4,14 @@
 #include <Arduino.h>
 
 static const char INDEX_HTML[] PROGMEM = R"SMARTBOX_HTML(<!doctype html>
-<html lang="en">
+<html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
-  <title>Parcel Box</title>
-  <link rel="stylesheet" href="/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Parcel Box</title>
 </head>
 <body>
-  <main class="terminal">
-    <header class="topbar">
-      <div class="brand"><span class="dot"></span> Parcel Box</div>
-      <a class="ghost small" href="/admin">Admin</a>
-    </header>
-
-    <section class="camera-wrap" aria-label="Camera preview">
-      <video id="preview" autoplay playsinline muted></video>
-      <canvas id="capture" hidden></canvas>
-      <div class="camera-badge">LIVE</div>
-      <div id="camera-message" class="camera-message" hidden>
-        <p id="camera-text">Starting camera…</p>
-        <button id="camera-retry" class="ghost small" type="button">Retry camera</button>
-      </div>
-    </section>
-
-    <section class="pin-panel">
-      <div class="pin-display" id="pin-display" aria-live="polite" aria-label="PIN entry">••••••</div>
-      <div class="status" id="status" role="status" aria-live="polite">Enter your delivery PIN</div>
-      <div class="keypad" id="keypad">
-        <button type="button" data-key="1">1</button>
-        <button type="button" data-key="2">2</button>
-        <button type="button" data-key="3">3</button>
-        <button type="button" data-key="4">4</button>
-        <button type="button" data-key="5">5</button>
-        <button type="button" data-key="6">6</button>
-        <button type="button" data-key="7">7</button>
-        <button type="button" data-key="8">8</button>
-        <button type="button" data-key="9">9</button>
-        <button type="button" data-key="clear" class="key-muted">CLR</button>
-        <button type="button" data-key="0">0</button>
-        <button type="button" data-key="ok" class="key-ok">OK</button>
-      </div>
-    </section>
-
-    <footer class="hint">Enter the PIN, keep your face in frame, then tap OK.</footer>
-  </main>
-  <script src="/app.js"></script>
+  <p>อุปกรณ์นี้ไม่มีหน้าเว็บกล้อง หน้าเว็บกล้องให้เปิดจากเว็บเซิร์ฟเวอร์แยก</p>
 </body>
 </html>
 )SMARTBOX_HTML";
@@ -216,7 +177,8 @@ static const char APP_JS[] PROGMEM = R"SMARTBOX_JS((() => {
       form.append("pin", state.pin);
       form.append("image", blob, "frame.jpg");
 
-      const response = await fetch("/api/v1/unlock-request", { method: "POST", body: form });
+      const relayBase = new URLSearchParams(window.location.search).get("relay_api") || "";
+      const response = await fetch(`${relayBase.replace(/\/$/, "")}/api/v1/unlock-request`, { method: "POST", body: form });
       let body = null;
       try {
         body = await response.json();
@@ -299,19 +261,7 @@ static const char APP_JS[] PROGMEM = R"SMARTBOX_JS((() => {
 })();
 )SMARTBOX_JS";
 
-static const char STYLE_CSS[] PROGMEM = R"SMARTBOX_CSS(:root {
-  --bg: #070d17;
-  --panel: #101a2b;
-  --panel-2: #16233a;
-  --line: #243651;
-  --text: #e8eefc;
-  --muted: #93a4c0;
-  --accent: #48d597;
-  --accent-2: #2bb5ff;
-  --danger: #ff6b6b;
-  --warn: #ffc857;
-  --radius: 18px;
-}
+static const char STYLE_CSS[] PROGMEM = R"SMARTBOX_CSS(:root { --background: #f8fafc; --card: #ffffff; --border: #e2e8f0; --foreground: #111827; --muted: #64748b; --primary: #1d4ed8; --radius: 10px; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -319,9 +269,9 @@ static const char STYLE_CSS[] PROGMEM = R"SMARTBOX_CSS(:root {
 html, body {
   margin: 0;
   min-height: 100%;
-  background: radial-gradient(1200px 700px at 50% -10%, #15233b 0%, var(--bg) 60%);
-  color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Sarabun, "Noto Sans Thai", Tahoma, sans-serif;
 }
 
 body {
@@ -357,31 +307,29 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
+  background: var(--primary);
 }
 
 .ghost {
   color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 8px 12px;
   text-decoration: none;
   cursor: pointer;
   font: inherit;
 }
-.ghost:hover { color: var(--text); border-color: #38527a; }
+.ghost:hover { color: var(--foreground); border-color: var(--primary); }
 .small { font-size: 12px; padding: 6px 10px; }
 
 .camera-wrap {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: #050a12;
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
 }
 
 .camera-wrap video {
@@ -399,8 +347,8 @@ body {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 1.5px;
-  color: #06120c;
-  background: var(--accent);
+  color: var(--primary-foreground, #fff);
+  background: var(--primary);
   padding: 4px 8px;
   border-radius: 999px;
 }
@@ -422,8 +370,8 @@ body {
 .camera-message p { margin: 0; max-width: 30ch; line-height: 1.45; }
 
 .pin-panel {
-  background: linear-gradient(180deg, var(--panel), #0d1626);
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
   display: flex;
@@ -438,8 +386,7 @@ body {
   letter-spacing: 0.28em;
   padding: 8px 0 4px;
   min-height: 1.3em;
-  color: var(--text);
-  text-shadow: 0 0 24px rgba(72, 213, 151, 0.18);
+  color: var(--foreground);
 }
 
 .status {
@@ -450,9 +397,7 @@ body {
   color: var(--muted);
   padding: 0 8px;
 }
-.status.ok { color: var(--accent); font-weight: 700; }
-.status.bad { color: var(--danger); }
-.status.warn { color: var(--warn); }
+.status.ok, .status.bad, .status.warn { color: var(--primary); font-weight: 700; }
 
 .keypad {
   display: grid;
@@ -462,9 +407,9 @@ body {
 
 .keypad button {
   appearance: none;
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--panel-2), #111c2f);
-  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
   border-radius: 14px;
   min-height: 58px;
   font-size: 22px;
@@ -474,14 +419,14 @@ body {
   transition: transform 0.06s ease, border-color 0.15s ease, background 0.15s ease;
   touch-action: manipulation;
 }
-.keypad button:hover { border-color: #3d5d8d; }
+.keypad button:hover { border-color: var(--primary); }
 .keypad button:active { transform: translateY(1px) scale(0.99); }
 .keypad button:disabled { opacity: 0.45; cursor: not-allowed; }
 .key-muted { color: var(--muted); font-size: 15px !important; }
 .key-ok {
-  background: linear-gradient(180deg, #55e6a4, #27b97a) !important;
-  color: #04140c !important;
-  border-color: #6cf0b7 !important;
+  background: var(--primary) !important;
+  color: #fff !important;
+  border-color: var(--primary) !important;
   font-size: 17px !important;
   letter-spacing: 0.08em;
 }

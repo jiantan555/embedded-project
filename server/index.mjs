@@ -12,12 +12,15 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "change-me-admin-token";
 const DEVICE_TOKEN = process.env.DEVICE_TOKEN || "change-me-device-token";
 const ONLINE_WINDOW_S = Number(process.env.ONLINE_WINDOW_S || 60);
 const COMMAND_TTL_S = Number(process.env.COMMAND_TTL_S || 60);
+const EMERGENCY_WINDOW_S = 15 * 60;
+const EMERGENCY_MAX_REQUESTS = 3;
 const DB_FILE = process.env.NODE_DB_FILE || path.join(ROOT, "data", "node-relay.sqlite");
 const LEGACY_DB_FILE = path.join(ROOT, "data", "node-relay.json");
 
 const sessions = new Map();
 const pendingAcks = new Map();
 const commandTypes = new Map();
+const emergencyAttempts = new Map();
 let commandQueue = [];
 let commandWaiters = [];
 let db;
@@ -38,6 +41,7 @@ const emptyState = () => ({
 });
 let state = emptyState();
 let saveTimer;
+let cameraFrame = null;
 
 async function loadState() {
   await fs.mkdir(path.dirname(DB_FILE), { recursive: true });
@@ -60,7 +64,7 @@ async function loadState() {
       for (const item of state.events || []) db.prepare("INSERT INTO events (id, ts, type, device_id, detail) VALUES (?, ?, ?, ?, ?)").run(item.id, item.ts, item.type, item.device_id || DEVICE_ID, JSON.stringify(item.detail || {}));
       if (state.telemetry) db.prepare("INSERT OR REPLACE INTO telemetry (id, ts, payload) VALUES (1, ?, ?)").run(state.telemetry.ts, JSON.stringify(state.telemetry.payload || {}));
       db.prepare("DELETE FROM commands").run();
-      for (const item of state.commands || []) db.prepare("INSERT INTO commands (id, type, payload, ts) VALUES (?, ?, ?, ?)").run(item.id, item.type, JSON.stringify(item.payload || {}), item.ts);
+      for (const item of state.commands || []) if (!item.volatile) db.prepare("INSERT INTO commands (id, type, payload, ts) VALUES (?, ?, ?, ?)").run(item.id, item.type, JSON.stringify(item.payload || {}), item.ts);
       db.prepare("DELETE FROM acks").run();
       for (const [commandId, item] of Object.entries(state.acks || {})) db.prepare("INSERT INTO acks (command_id, payload, acked_at) VALUES (?, ?, ?)").run(commandId, JSON.stringify(item), item.acked_at || now());
       db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('runtime', ?)").run(JSON.stringify({ lastSeen: state.lastSeen || null, lastStatus: state.lastStatus || null, faceOverrideUntil: state.faceOverrideUntil || null }));
@@ -87,7 +91,7 @@ function persistSoon() {
       db.prepare("DELETE FROM telemetry").run();
       if (state.telemetry) db.prepare("INSERT INTO telemetry (id, ts, payload) VALUES (1, ?, ?)").run(state.telemetry.ts, JSON.stringify(state.telemetry.payload || {}));
       db.prepare("DELETE FROM commands").run();
-      for (const item of commandQueue) db.prepare("INSERT INTO commands (id, type, payload, ts) VALUES (?, ?, ?, ?)").run(item.id, item.type, JSON.stringify(item.payload || {}), item.ts);
+      for (const item of commandQueue) if (!item.volatile) db.prepare("INSERT INTO commands (id, type, payload, ts) VALUES (?, ?, ?, ?)").run(item.id, item.type, JSON.stringify(item.payload || {}), item.ts);
       db.prepare("DELETE FROM acks").run();
       for (const [commandId, item] of Object.entries(state.acks || {})) db.prepare("INSERT INTO acks (command_id, payload, acked_at) VALUES (?, ?, ?)").run(commandId, JSON.stringify(item), item.acked_at || now());
     });
@@ -103,7 +107,7 @@ function safeEqual(a, b) {
 }
 function json(res, status, body, headers = {}) {
   const payload = JSON.stringify(body);
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...headers });
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", ...headers });
   res.end(payload);
 }
 function parseCookies(req) {
@@ -111,12 +115,27 @@ function parseCookies(req) {
     const index = item.indexOf("="); return [item.slice(0, index).trim(), decodeURIComponent(item.slice(index + 1).trim())];
   }));
 }
-async function body(req) {
+async function body(req, maxBytes = 1024 * 1024) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) return null;
+    chunks.push(chunk);
+  }
   if (!chunks.length) return {};
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
   catch { return null; }
+}
+async function rawBody(req, maxBytes = 768 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 function event(type, detail = {}) {
   state.events.unshift({ id: state.events.length + 1, ts: now(), type, device_id: DEVICE_ID, detail });
@@ -139,8 +158,8 @@ function adminAuth(req, csrf = false) {
   if (csrf && req.method !== "GET" && !session.bearer && !safeEqual(req.headers["x-csrf-token"] || "", session.csrf)) return { error: [403, { detail: "invalid csrf token" }] };
   return { session };
 }
-function command(type, payload = {}) {
-  const item = { id: id("c"), type, payload, ts: now() };
+function command(type, payload = {}, { volatile = false } = {}) {
+  const item = { id: id("c"), type, payload, ts: now(), volatile };
   commandTypes.set(item.id, type);
   commandQueue.push(item);
   persistSoon();
@@ -159,21 +178,66 @@ function waitCommand(seconds) {
     commandWaiters.push((item) => { clearTimeout(timer); commandQueue = commandQueue.filter((queued) => queued.id !== item.id); resolve(item); });
   });
 }
-function enqueueAndWait(type, payload, timeout = 15000) {
-  const item = command(type, payload);
+function enqueueAndWait(type, payload, timeout = 15000, options = {}) {
+  const item = command(type, payload, options);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { pendingAcks.delete(item.id); reject(new Error("BOX_OFFLINE")); }, timeout);
     pendingAcks.set(item.id, (ack) => { clearTimeout(timer); pendingAcks.delete(item.id); resolve({ command_id: item.id, ...ack }); });
   });
 }
 function resultError(res, reason, status = 200) { return json(res, status, { success: false, reason, message: reason }); }
+function emergencyAllowed(req) {
+  const key = req.socket.remoteAddress || "unknown";
+  const current = now();
+  const recent = (emergencyAttempts.get(key) || []).filter((ts) => current - ts < EMERGENCY_WINDOW_S);
+  if (recent.length >= EMERGENCY_MAX_REQUESTS) return false;
+  recent.push(current);
+  emergencyAttempts.set(key, recent);
+  return true;
+}
+async function sendEmergencyAlert(reason) {
+  const alertUrl = process.env.EMERGENCY_ALERT_URL;
+  if (!alertUrl) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(alertUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "emergency_open", device_id: DEVICE_ID, reason, ts: now() }), signal: controller.signal });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const parts = url.pathname.split("/").filter(Boolean);
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+    });
+    return res.end();
+  }
   if (url.pathname === "/healthz" || url.pathname === "/api/v1/healthz") return json(res, 200, { status: "ok", device_online: online(), box_online: online(), device_id: DEVICE_ID, pin_active: Boolean(state.lastStatus?.pin_active) });
 
   if (parts[0] !== "api" || parts[1] !== "v1") return json(res, 404, { detail: "not found" });
+  if (url.pathname === "/api/v1/face-result" && req.method === "POST") {
+    const payload = await body(req);
+    if (typeof payload?.face_present !== "boolean") return resultError(res, "BAD_REQUEST", 422);
+    event(payload.face_present ? "face_present" : "no_face", { source: "mobile_mediapipe" });
+    return json(res, 200, { success: true, face_present: payload.face_present });
+  }
+  if (url.pathname === "/api/v1/camera/frame" && req.method === "POST") {
+    const contentType = String(req.headers["content-type"] || "").split(";", 1)[0].toLowerCase();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) return resultError(res, "UNSUPPORTED_IMAGE", 415);
+    const image = await rawBody(req);
+    if (!image?.length) return resultError(res, "BAD_REQUEST", 422);
+    cameraFrame = { image, contentType, ts: now() };
+    return json(res, 200, { success: true, captured_at: cameraFrame.ts });
+  }
   if (parts[2] === "devices" || parts[2] === "box") {
     const deviceId = parts[3];
     if (!deviceAuth(req, deviceId)) return json(res, deviceId !== DEVICE_ID ? 404 : 401, { detail: "invalid device token" });
@@ -198,6 +262,29 @@ async function handle(req, res) {
     }
   }
 
+  if (url.pathname === "/api/v1/unlock-request" && req.method === "POST") {
+    if (!online()) return resultError(res, "BOX_OFFLINE");
+    const payload = await body(req);
+    const pin = typeof payload?.pin === "string" ? payload.pin : "";
+    if (!/^\d{6}$/.test(pin) || payload?.face_present !== true) return resultError(res, payload?.face_present === false ? "NO_FACE" : "BAD_REQUEST", 422);
+    const verifyPayload = { pin, request_id: id("r") };
+    try {
+      const verified = await enqueueAndWait("verify_pin", verifyPayload, 15000, { volatile: true });
+      verifyPayload.pin = "";
+      if (verified.status !== "ok" || !verified.result?.pin_ok) {
+        event(verified.result?.locked_out ? "pin_locked_out" : "pin_invalid", { request_id: verifyPayload.request_id });
+        return resultError(res, verified.result?.locked_out ? "LOCKED_OUT" : "PIN_INVALID");
+      }
+      const unlocked = await enqueueAndWait("unlock", { duration_ms: 5000 }, 15000);
+      if (unlocked.status !== "ok") return resultError(res, "UNLOCK_FAILED");
+      event("unlock_success", { method: "mobile_mediapipe" });
+      return json(res, 200, { success: true, box_acked: true });
+    } catch {
+      verifyPayload.pin = "";
+      return resultError(res, "BOX_OFFLINE");
+    }
+  }
+
   if (parts[2] !== "admin") return json(res, 404, { detail: "not found" });
   const route = parts.slice(3).join("/");
   if (route === "login" && req.method === "POST") {
@@ -205,7 +292,7 @@ async function handle(req, res) {
     if (!payload?.token || !safeEqual(payload.token, ADMIN_TOKEN)) return json(res, 401, { detail: "invalid token" });
     const sessionId = crypto.randomBytes(32).toString("hex"); const csrf = crypto.randomBytes(24).toString("hex");
     sessions.set(sessionId, { csrf, created: now() });
-    return json(res, 200, { success: true, authenticated: true, csrf, device_id: DEVICE_ID, box_id: DEVICE_ID, allow_emergency_open: process.env.ALLOW_EMERGENCY_OPEN === "true" }, { "Set-Cookie": `box_admin_session=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200` });
+    return json(res, 200, { success: true, authenticated: true, csrf, device_id: DEVICE_ID, box_id: DEVICE_ID, allow_emergency_open: process.env.ALLOW_EMERGENCY_OPEN === "true" }, { "Set-Cookie": `box_admin_session=${sessionId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200${process.env.COOKIE_SECURE === "true" ? "; Secure" : ""}` });
   }
   if (route === "session" && req.method === "GET") {
     const session = adminSession(req); return json(res, 200, session ? { authenticated: true, csrf: session.csrf, device_id: DEVICE_ID, box_id: DEVICE_ID, allow_emergency_open: process.env.ALLOW_EMERGENCY_OPEN === "true" } : { authenticated: false, device_id: DEVICE_ID, box_id: DEVICE_ID });
@@ -213,6 +300,11 @@ async function handle(req, res) {
   const auth = adminAuth(req, req.method !== "GET"); if (auth.error) return json(res, ...auth.error);
   if (route === "logout" && req.method === "POST") { sessions.delete(parseCookies(req).box_admin_session); return json(res, 200, { success: true }, { "Set-Cookie": "box_admin_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" }); }
   if (route === "telemetry" && req.method === "GET") return json(res, 200, { success: true, device_id: DEVICE_ID, box_id: DEVICE_ID, online: online(), last_seen: state.lastSeen, latest: state.telemetry });
+  if (route === "camera/latest" && req.method === "GET") {
+    if (!cameraFrame || now() - cameraFrame.ts > 15) return resultError(res, "CAMERA_IMAGE_UNAVAILABLE", 404);
+    res.writeHead(200, { "Content-Type": cameraFrame.contentType, "Content-Length": cameraFrame.image.length, "Cache-Control": "no-store", "X-Camera-Captured-At": String(cameraFrame.ts), "Access-Control-Allow-Origin": "*" });
+    return res.end(cameraFrame.image);
+  }
   if (route === "status" && req.method === "GET") {
     let live = state.lastStatus;
     if (online()) { try { const ack = await enqueueAndWait("status", {}, 5000); if (ack.status === "ok") { live = ack.result; state.lastStatus = { ...(state.lastStatus || {}), ...ack.result }; persistSoon(); } } catch {} }
@@ -228,13 +320,23 @@ async function handle(req, res) {
     if (!online()) return resultError(res, "BOX_OFFLINE");
     if (route === "emergency-open" && process.env.ALLOW_EMERGENCY_OPEN !== "true") return resultError(res, "EMERGENCY_DISABLED", 403);
     const payload = await body(req);
+    if (route === "emergency-open") {
+      if (!emergencyAllowed(req)) return resultError(res, "RATE_LIMITED", 429);
+      if (payload?.confirm !== "OPEN" || typeof payload?.reason !== "string" || !payload.reason.trim() || payload.reason.length > 200) return resultError(res, "CONFIRMATION_REQUIRED", 422);
+    }
     if (route === "face-override") {
       state.faceOverrideUntil = payload?.enabled === false ? null : now() + Number(payload?.minutes || 15) * 60;
       event(payload?.enabled === false ? "face_override_off" : "face_override_on", { source: "admin" });
       return json(res, 200, { success: true, result: { enabled: Boolean(state.faceOverrideUntil), until: state.faceOverrideUntil } });
     }
     const map = { "issue-pin": ["issue_pin", { ttl_min: payload?.ttl_min || 120 }], "revoke-pin": ["revoke_pin", {}], "clear-lockout": ["clear_lockout", {}], "emergency-open": ["emergency_unlock", { duration_ms: 5000 }] };
-    try { const ack = await enqueueAndWait(map[route][0], map[route][1]); event(route.replaceAll("-", "_"), { command_id: ack.command_id }); return json(res, 200, { success: ack.status === "ok", result: ack.result || {} }); }
+    try {
+      const ack = await enqueueAndWait(map[route][0], map[route][1]);
+      const detail = route === "emergency-open" ? { command_id: ack.command_id, reason: payload.reason.trim() } : { command_id: ack.command_id };
+      event(route.replaceAll("-", "_"), detail);
+      if (route === "emergency-open") event((await sendEmergencyAlert(payload.reason.trim())) ? "emergency_alert_sent" : "emergency_alert_failed", { source: "webhook" });
+      return json(res, 200, { success: ack.status === "ok", result: ack.result || {} });
+    }
     catch { return resultError(res, "BOX_OFFLINE"); }
   }
   return json(res, 404, { detail: "not found" });
