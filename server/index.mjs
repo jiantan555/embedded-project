@@ -167,15 +167,30 @@ function command(type, payload = {}, { volatile = false } = {}) {
   if (waiter) waiter(item);
   return item;
 }
-function waitCommand(seconds) {
+function waitCommand(seconds, res) {
   const fresh = commandQueue.find((item) => now() - item.ts <= COMMAND_TTL_S);
   if (fresh) { commandQueue = commandQueue.filter((item) => item.id !== fresh.id); return Promise.resolve(fresh); }
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      commandWaiters = commandWaiters.filter((waiter) => waiter !== resolve);
-      resolve(null);
-    }, Math.max(0, seconds) * 1000);
-    commandWaiters.push((item) => { clearTimeout(timer); commandQueue = commandQueue.filter((queued) => queued.id !== item.id); resolve(item); });
+    let settled = false;
+    function finish(item) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      // Drop the waiter by identity. Comparing against `resolve` never matched
+      // the queued closure, so every timeout leaked a dead waiter and the next
+      // command was handed to a settled promise and silently discarded.
+      commandWaiters = commandWaiters.filter((waiter) => waiter !== deliver);
+      if (res) res.off("close", onClose);
+      if (item) commandQueue = commandQueue.filter((queued) => queued.id !== item.id);
+      resolve(item);
+    }
+    // A closed socket must not keep a waiter alive: delivering to it would
+    // drop the command into a dead connection.
+    function onClose() { if (!res?.writableEnded) finish(null); }
+    const deliver = (item) => finish(item);
+    const timer = setTimeout(() => finish(null), Math.max(0, seconds) * 1000);
+    if (res) res.on("close", onClose);
+    commandWaiters.push(deliver);
   });
 }
 function enqueueAndWait(type, payload, timeout = 15000, options = {}) {
@@ -242,7 +257,12 @@ async function handle(req, res) {
     const deviceId = parts[3];
     if (!deviceAuth(req, deviceId)) return json(res, deviceId !== DEVICE_ID ? 404 : 401, { detail: "invalid device token" });
     state.lastSeen = now(); persistSoon();
-    if (parts[4] === "commands" && req.method === "GET") return json(res, 200, { server_time: now(), command: await waitCommand(Number(url.searchParams.get("wait") || 20)) });
+    if (parts[4] === "commands" && req.method === "GET") {
+      const command = await waitCommand(Number(url.searchParams.get("wait") || 20), res);
+      // The client may have vanished mid-wait; keep the command for the next poll.
+      if (command && (res.destroyed || res.writableEnded)) { commandQueue.unshift(command); persistSoon(); return; }
+      return json(res, 200, { server_time: now(), command });
+    }
     if (parts[4] === "telemetry" && req.method === "POST") {
       const payload = await body(req);
       const allowed = ["uptime_s", "rssi", "free_heap", "temperature_c", "door_open", "lock_engaged", "relay_active", "wifi_connected", "time_synced", "pin_active", "pin_used", "pin_expired", "locked_out", "firmware_version", "event"];
