@@ -119,7 +119,7 @@ cloudflared tunnel --url http://localhost:3000
 - [ ] Next.js dashboard เปิดที่ port 3000
 - [ ] บอร์ดหรือ fake box polling อยู่
 - [ ] dashboard แสดง online และ telemetry ล่าสุด
-- [ ] PIN ถูกส่งจากบอร์ดไป Telegram ไม่ผ่าน Node state/UI
+- [ ] PIN ถูกส่งจากบอร์ดผ่าน relay ส่วนกลางไป Telegram โดยไม่เข้า Node state/UI
 - [ ] wrong PIN ทำให้เกิด lockout บนบอร์ด
 - [ ] mobile MediaPipe no-face/camera/network failure fail closed
 - [ ] unlock สำเร็จต้องรอ ack จากบอร์ด

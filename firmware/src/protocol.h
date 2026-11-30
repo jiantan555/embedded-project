@@ -40,6 +40,7 @@ class Protocol {
   void queueAck(const String &id, const char *status, const String &result_json);
 
   bool postAck(const String &body);
+  bool postPinNotification(const String &pin, uint32_t ttl_min, uint32_t expires_at);
   int httpGet(const String &url, String &response);
   int httpPostJson(const String &url, const String &body);
 

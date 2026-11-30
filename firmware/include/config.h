@@ -21,7 +21,6 @@
 // Transport
 #define POLL_WAIT_S 20
 #define HTTP_TIMEOUT_MS 30000
-#define TELEGRAM_TIMEOUT_MS 10000
 #define ACK_MAX_RETRIES 5
 #define CMD_DEDUPE_SLOTS 8
 
@@ -31,4 +30,4 @@
 #define SNTP_WAIT_MS 15000
 
 // TLS: define DEV_INSECURE_TLS=1 in secrets.h only for local development.
-// Production must pin a CA (RELAY_ROOT_CA / TELEGRAM_ROOT_CA).
+// Production must pin the relay CA (RELAY_ROOT_CA).

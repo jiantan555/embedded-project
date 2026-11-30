@@ -30,8 +30,11 @@ No second backend runtime and no MQTT.
 
 ## 4. Security invariants
 
-1. The PIN leaves the board exactly once, in a Telegram message.
-2. Node never creates, stores, logs, returns, or displays a PIN.
+1. The board remains the PIN authority and sends a PIN only in a short-lived,
+   authenticated notification request to the central relay; the relay forwards
+   it immediately to Telegram and never persists, logs, returns, or displays it.
+2. Node never creates or stores a PIN; the notification request is transient and
+   is not part of runtime state, events, telemetry, or acknowledgements.
 3. Device routes require `X-Device-Token`.
 4. Admin routes require a session cookie with CSRF or a protected bearer token.
 5. No-face, camera/model errors, offline state, and unknown state fail closed in the mobile webpage.
@@ -49,6 +52,7 @@ No second backend runtime and no MQTT.
 GET  /api/v1/devices/{device_id}/commands?wait=20
 POST /api/v1/devices/{device_id}/ack
 POST /api/v1/devices/{device_id}/telemetry
+POST /api/v1/devices/{device_id}/pin-notification
 ```
 
 Telemetry may contain uptime, RSSI, heap, temperature, door, lock, relay,
@@ -104,6 +108,8 @@ Ack:
 - Actuation uses a `millis()` state machine and hard cutoff.
 - PBKDF2-HMAC-SHA256 with per-PIN salt is stored in NVS.
 - A device adapter posts PIN-free telemetry periodically and on important state changes.
+- PIN delivery is centralized: the board posts a transient authenticated
+  notification request and the Node relay sends the Telegram message.
 - Static host serves only whitelisted terminal GET assets.
 
 ## 8. Next.js owner UI

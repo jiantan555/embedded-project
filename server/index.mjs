@@ -18,6 +18,7 @@ const UNLOCK_REQUEST_MS = Number(process.env.UNLOCK_REQUEST_MS || 2000);
 // How long a camera verdict stays usable. The page refreshes it every few
 // seconds while a face is visible, so this only has to cover one heartbeat.
 const FACE_FRESH_S = Number(process.env.FACE_FRESH_S || 10);
+const TELEGRAM_TIMEOUT_MS = Number(process.env.TELEGRAM_TIMEOUT_MS || 10000);
 const EMERGENCY_WINDOW_S = 15 * 60;
 const EMERGENCY_MAX_REQUESTS = 3;
 const DB_FILE = process.env.NODE_DB_FILE || path.join(ROOT, "data", "node-relay.sqlite");
@@ -249,6 +250,30 @@ async function sendEmergencyAlert(reason) {
   }
 }
 
+async function sendTelegramPin(pin, ttlMin) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  if (!token || !chatId) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TELEGRAM_TIMEOUT_MS);
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        chat_id: chatId,
+        text: `Parcel box ${DEVICE_ID}: delivery PIN ${pin} (valid ${ttlMin} min, single use).`,
+      }),
+      signal: controller.signal,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const parts = url.pathname.split("/").filter(Boolean);
@@ -293,6 +318,16 @@ async function handle(req, res) {
       // A verdict older than the window is treated as no face (fail closed).
       const age = faceState.ts ? now() - faceState.ts : null;
       return json(res, 200, { face_present: Boolean(faceState.present), age_s: age, fresh: Boolean(faceState.ts && now() - faceState.ts <= FACE_FRESH_S), window_s: FACE_FRESH_S });
+    }
+    if (parts[4] === "pin-notification" && req.method === "POST") {
+      const payload = await body(req, 512);
+      const pin = typeof payload?.pin === "string" ? payload.pin : "";
+      const ttlMin = Number(payload?.ttl_min);
+      if (!/^\d{6}$/.test(pin) || !Number.isInteger(ttlMin) || ttlMin < 1 || ttlMin > 1440) return resultError(res, "BAD_REQUEST", 422);
+      // The PIN is intentionally used only in this request and is never put in
+      // state, events, telemetry, logs, or an acknowledgement.
+      const sent = await sendTelegramPin(pin, ttlMin);
+      return json(res, sent ? 200 : 502, { ok: sent, telegram_ok: sent });
     }
     if (parts[4] === "telemetry" && req.method === "POST") {
       const payload = await body(req);

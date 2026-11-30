@@ -11,7 +11,7 @@
 //
 // Security: this firmware never prints a PIN. Lifecycle tests hold the
 // plaintext in RAM only and report booleans. Manual verification (menu N)
-// masks every digit. Use the PIN the board sends to Telegram when you want to
+// masks every digit. Use the PIN delivered by the central relay when you want to
 // type a correct PIN.
 //
 // Build/upload with: pio run -d firmware -e testbench -t upload
@@ -31,7 +31,6 @@
 #include "pin_store.h"
 #include "protocol.h"
 #include "secrets.h"
-#include "telegram_client.h"
 #include "testbench_pins.h"
 #include "web_server.h"
 
@@ -411,7 +410,7 @@ void showMenu() {
   Serial.println(" D DIAGNOSTIC 1 s pulse (over spec, one shot)");
   Serial.println(" 5 Wi-Fi + SNTP");
   Serial.println(" 6 Relay HTTPS reachability + device auth");
-  Serial.println(" 7 Telegram test message");
+  Serial.println(" 7 Telegram relay configuration check");
   Serial.println(" 8 PIN lifecycle self-test (no PIN printed)");
   Serial.println(" 9 PIN lockout self-test");
   Serial.println(" 0 PIN expiry self-test (needs SNTP, 65 s)");
@@ -750,16 +749,9 @@ void testRelayHttp() {
 }
 
 void testTelegram() {
-  Serial.println("[test] Telegram text message (contains no PIN)");
-  if (!wifiConnect(15000)) {
-    return;
-  }
-  const String message = String("Parcel box ") + BOX_ID +
-                         " testbench: Telegram link OK (uptime " +
-                         String(millis() / 1000) + " s).";
-  const bool sent = telegram_send_message(message);
-  Serial.printf("[telegram] send %s\n", sent ? "OK" : "FAILED");
-  lcdShow(sent ? "Telegram OK" : "Telegram FAIL", "S = menu");
+  Serial.println("[test] Telegram is sent by the central relay");
+  Serial.println("[telegram] issue PIN from the dashboard to test delivery");
+  lcdShow("Telegram via", "central relay");
 }
 
 void testPinLifecycle() {

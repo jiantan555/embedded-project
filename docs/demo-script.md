@@ -29,7 +29,7 @@ lock state และ firmware ไปยัง Node relay
 ## 2. Issue PIN
 
 กด “สร้าง PIN สำหรับส่งของ” บน dashboard หรือใช้คำสั่ง admin API
-บอร์ดเป็นผู้สร้าง PIN และส่ง PIN ไป Telegram; dashboard ต้องไม่แสดง PIN
+บอร์ดเป็นผู้สร้าง PIN และส่งผ่าน relay ส่วนกลางไป Telegram; dashboard ต้องไม่แสดง PIN
 
 ## 3. Unlock flow
 

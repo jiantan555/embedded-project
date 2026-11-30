@@ -7,7 +7,6 @@
 
 #include "config.h"
 #include "secrets.h"
-#include "telegram_client.h"
 #if !DEV_INSECURE_TLS
 #include "tls_roots.h"
 #endif
@@ -205,15 +204,13 @@ void Protocol::dispatch(const String &id, const String &type, const String &payl
       return;
     }
 
-    // The plaintext PIN leaves the board exactly once, in this Telegram message.
-    String text = String("Parcel box ") + BOX_ID + ": delivery PIN " + pin + " (valid " +
-                  String(ttl) + " min, single use).";
-    const bool sent = telegram_send_message(text);
+    // The relay sends the PIN to Telegram. The PIN is never acknowledged,
+    // persisted, logged, or included in telemetry by the relay.
+    const bool sent = postPinNotification(pin, ttl, static_cast<uint32_t>(store_->expiresAt()));
     for (unsigned int i = 0; i < pin.length(); i++) {
       pin.setCharAt(i, '\0');
     }
     pin = "";
-    text = "";
 
     String result = String("{\"issued\":true,\"expires_at\":") +
                     String(static_cast<uint32_t>(store_->expiresAt())) +
@@ -270,6 +267,18 @@ void Protocol::dispatch(const String &id, const String &type, const String &payl
 
   queueAck(id, "error", "{\"error\":\"UNKNOWN_COMMAND\"}");
   Serial.printf("[relay] unknown command type %s\n", type.c_str());
+}
+
+bool Protocol::postPinNotification(const String &pin, uint32_t ttl_min, uint32_t expires_at) {
+  DynamicJsonDocument document(256);
+  document["pin"] = pin;
+  document["ttl_min"] = ttl_min;
+  document["expires_at"] = expires_at;
+  String body;
+  serializeJson(document, body);
+  const int code = httpPostJson(relayBaseUrl() + "/api/v1/box/" + String(BOX_ID) + "/pin-notification", body);
+  body = "";
+  return code >= 200 && code < 300;
 }
 
 void Protocol::startActuation(const String &id, int duration_ms) {
