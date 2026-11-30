@@ -17,6 +17,7 @@
 // Build/upload with: pio run -d firmware -e testbench -t upload
 
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <Keypad.h>
 #include <LiquidCrystal_I2C.h>
@@ -337,6 +338,30 @@ int httpGet(const String &url, bool device_auth, String &body, uint32_t timeout_
   return code;
 }
 
+// Ask the relay what the camera page last reported. Only a verdict that is
+// present *and* fresh passes; no page, a stale verdict or a network error all
+// keep the box locked. The PIN is verified on the board, so it never leaves.
+bool faceVerdictFresh(int &age_s) {
+  age_s = -1;
+  if (WiFi.status() != WL_CONNECTED && !wifiConnect(8000)) {
+    return false;
+  }
+  String body;
+  const int code =
+      httpGet(apiBase() + "/api/v1/box/" + String(BOX_ID) + "/face", true, body, 8000);
+  if (code != 200) {
+    Serial.printf("[face] relay HTTP %d\n", code);
+    return false;
+  }
+  StaticJsonDocument<256> doc;
+  if (deserializeJson(doc, body)) {
+    Serial.println("[face] bad JSON");
+    return false;
+  }
+  age_s = doc["age_s"] | -1;
+  return (doc["face_present"] | false) && (doc["fresh"] | false);
+}
+
 // ---------- NVS probe ----------
 
 void printNvsProbe() {
@@ -392,9 +417,10 @@ void showMenu() {
   Serial.println(" 0 PIN expiry self-test (needs SNTP, 65 s)");
   Serial.println(" * Live production protocol (long-poll/actuate/ack)");
   Serial.println(" # Static web terminal server");
-  Serial.println(" N Type a PIN from Telegram (masked)");
+  Serial.println(" N Type a PIN from Telegram (needs a fresh face on /camera)");
   Serial.println(" U PIN status + NVS probe");
   Serial.println(" S Menu   L/R LCD page   (serial: type the same key + Enter)");
+  Serial.println(" Relay keys (4 P A Q D) need a second press within 5 s");
 }
 
 void testLcd() {
@@ -942,6 +968,27 @@ void startPinEntry() {
 }
 
 void handleMenuKey(char key) {
+  // Every key that can energise the relay needs a second press. A digit typed
+  // on the menu by mistake (for example while the board was still in live mode
+  // and the leading N was swallowed) must never pulse the lock.
+  static char armed_key = 0;
+  static uint32_t armed_at = 0;
+  const bool actuating =
+      key == '4' || key == 'P' || key == 'A' || key == 'Q' || key == 'D';
+  if (actuating) {
+    if (armed_key == key && millis() - armed_at <= 5000) {
+      Serial.printf("[menu] %c confirmed\n", key);
+      armed_key = 0;
+    } else {
+      armed_key = key;
+      armed_at = millis();
+      Serial.printf("[menu] %c drives the relay: press %c again within 5 s\n", key, key);
+      lcdShow("Press again", "relay test");
+      return;
+    }
+  } else {
+    armed_key = 0;
+  }
   switch (key) {
     case '1':
       testLcd();
@@ -1104,6 +1151,18 @@ void tickPinEntry() {
                     static_cast<unsigned int>(pin_entry.length()));
       return;
     }
+    // Camera verdict first: a missing face must not burn a single-use PIN.
+    int age_s = -1;
+    if (!faceVerdictFresh(age_s)) {
+      wipe(pin_entry);
+      Serial.printf("\n[pin] no fresh face from the camera page (age=%d s); locked, PIN not used\n",
+                    age_s);
+      lcdShow("No face", "locked");
+      delay(1200);
+      showMenu();
+      return;
+    }
+    Serial.printf("[pin] camera verdict fresh (age=%d s)\n", age_s);
     const PinStore::VerifyResult result = pinStore.verify(pin_entry);
     wipe(pin_entry);
     Serial.printf("\n[pin] verify -> ok=%d locked=%d left=%d\n", result.pin_ok,
@@ -1142,6 +1201,10 @@ void tickLive() {
     relayWrite(false);
     Serial.println("[live] stopped; relay forced OFF");
     showMenu();
+  } else if (key) {
+    // Say it out loud: a key pressed before S looks like "nothing happened",
+    // and the next keystroke would otherwise hit the menu unnoticed.
+    Serial.printf("[live] key '%c' ignored; press S first\n", key);
   }
   delay(10);
 }

@@ -15,6 +15,9 @@ const COMMAND_TTL_S = Number(process.env.COMMAND_TTL_S || 60);
 // The XG-07E finishes its stroke ~1250 ms after energising; 2000 ms keeps the
 // margin the field measurement showed without holding a 500 ms-rated coil for 5 s.
 const UNLOCK_REQUEST_MS = Number(process.env.UNLOCK_REQUEST_MS || 2000);
+// How long a camera verdict stays usable. The page refreshes it every few
+// seconds while a face is visible, so this only has to cover one heartbeat.
+const FACE_FRESH_S = Number(process.env.FACE_FRESH_S || 10);
 const EMERGENCY_WINDOW_S = 15 * 60;
 const EMERGENCY_MAX_REQUESTS = 3;
 const DB_FILE = process.env.NODE_DB_FILE || path.join(ROOT, "data", "node-relay.sqlite");
@@ -45,6 +48,10 @@ const emptyState = () => ({
 let state = emptyState();
 let saveTimer;
 let cameraFrame = null;
+// Latest face verdict from the camera page. Short-lived by design: the board
+// only accepts a verdict that is fresh, so a stale "face present" cannot be
+// replayed later to open the box.
+let faceState = { present: null, ts: 0 };
 
 async function loadState() {
   await fs.mkdir(path.dirname(DB_FILE), { recursive: true });
@@ -259,6 +266,7 @@ async function handle(req, res) {
   if (url.pathname === "/api/v1/face-result" && req.method === "POST") {
     const payload = await body(req);
     if (typeof payload?.face_present !== "boolean") return resultError(res, "BAD_REQUEST", 422);
+    faceState = { present: payload.face_present, ts: now() };
     event(payload.face_present ? "face_present" : "no_face", { source: "mobile_mediapipe" });
     return json(res, 200, { success: true, face_present: payload.face_present });
   }
@@ -279,6 +287,12 @@ async function handle(req, res) {
       // The client may have vanished mid-wait; keep the command for the next poll.
       if (command && (res.destroyed || res.writableEnded)) { commandQueue.unshift(command); persistSoon(); return; }
       return json(res, 200, { server_time: now(), command });
+    }
+    if (parts[4] === "face" && req.method === "GET") {
+      // The board verifies the PIN locally and only asks for the camera verdict.
+      // A verdict older than the window is treated as no face (fail closed).
+      const age = faceState.ts ? now() - faceState.ts : null;
+      return json(res, 200, { face_present: Boolean(faceState.present), age_s: age, fresh: Boolean(faceState.ts && now() - faceState.ts <= FACE_FRESH_S), window_s: FACE_FRESH_S });
     }
     if (parts[4] === "telemetry" && req.method === "POST") {
       const payload = await body(req);

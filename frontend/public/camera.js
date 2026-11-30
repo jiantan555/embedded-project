@@ -1,7 +1,7 @@
 import { FaceDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/vision_bundle.mjs";
 
 const PIN_LENGTH = 6;
-const state = { stream: null, detector: null, lastVideoTime: -1, lastSent: null, lastUpload: 0, uploading: false, pin: "", facePresent: false, submitting: false };
+const state = { stream: null, detector: null, lastVideoTime: -1, lastSent: null, lastSentAt: 0, lastUpload: 0, uploading: false, pin: "", facePresent: false, submitting: false };
 const video = document.querySelector("#preview");
 const overlay = document.querySelector("#face-overlay");
 const faceState = document.querySelector("#face-state");
@@ -24,9 +24,13 @@ function setStatus(message, kind = "") { status.textContent = message; status.cl
 function setFaceState(message, kind = "") { faceState.textContent = message; faceState.className = `face-state ${kind}`.trim(); }
 function renderPin() { pinDisplay.textContent = "●".repeat(state.pin.length).padEnd(PIN_LENGTH, "○"); }
 
-async function sendFaceResult(facePresent) {
-  if (state.lastSent === facePresent) return;
+async function sendFaceResult(facePresent, force = false) {
+  const now = Date.now();
+  // The relay only honours a fresh verdict, so keep heartbeating while the
+  // state is unchanged; 3 s sits well inside the 10 s window.
+  if (!force && state.lastSent === facePresent && now - state.lastSentAt < 3000) return;
   state.lastSent = facePresent;
+  state.lastSentAt = now;
   try {
     await fetch(`${relayBase.replace(/\/$/, "")}/v1/face-result`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ face_present: facePresent }) });
   } catch { setStatus("ส่งผลไป Backend ไม่สำเร็จ"); }
@@ -136,6 +140,13 @@ function scan() {
   requestAnimationFrame(scan);
 }
 
-window.addEventListener("pagehide", () => state.stream?.getTracks().forEach((track) => track.stop()));
+window.addEventListener("pagehide", () => {
+  state.stream?.getTracks().forEach((track) => track.stop());
+  // Fail closed the moment the page goes away: the board must not unlock on a
+  // verdict left behind by a closed tab.
+  try {
+    navigator.sendBeacon(`${relayBase.replace(/\/$/, "")}/v1/face-result`, new Blob([JSON.stringify({ face_present: false })], { type: "application/json" }));
+  } catch { /* best effort */ }
+});
 renderPin();
 start();

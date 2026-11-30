@@ -226,3 +226,30 @@ one PIN and one Telegram message.
    middle of the measured range. Human decision.
 3. **Relay reporting and dedupe** — server change, not done (see 8.3).
 4. **SNTP in live mode** — bench-only gap; worth adding so expiry is testable.
+
+### 8.7 Physical keypad + camera
+
+The courier flow can also run on the box's own 5×4 keypad, with the camera page
+open on a laptop or phone:
+
+| Step | Where |
+|---|---|
+| MediaPipe face verdict → `POST /api/v1/face-result` | `/camera` page (heartbeat every 3 s) |
+| PIN typed on the keypad, `N` to submit | board, menu `N` mode |
+| Board asks `GET /api/v1/box/{id}/face` | device token, 10 s freshness window |
+| Verify locally, then pulse the lock | board |
+
+Face first, PIN second: a missing or stale verdict returns before
+`pinStore.verify`, so a failed face check does **not** burn the single-use PIN.
+Because the page only heartbeats while it is visible, a backgrounded tab or a
+locked phone lets the verdict expire — that is the intended fail-closed path,
+not a bug.
+
+**Hazard found the hard way.** `N` pressed while the board was still in live
+mode is ignored (only `S` is read there), so the first PIN digit landed on the
+menu, where `4` is the relay test — the bolt opened with no PIN at all. Relay
+keys (`4 P A Q D`) now need a second press within 5 s, and live mode logs
+`[live] key 'x' ignored; press S first`.
+
+Measured with the physical keypad: the 1200 ms attempt did not move the bolt,
+the 1800 ms fallback opened it at 1210 ms.
