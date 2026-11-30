@@ -103,7 +103,7 @@ Added to `firmware/src/testbench_main.cpp`:
 
 | Key | Action |
 |---|---|
-| `P` (serial) / `A` (keypad) | 1400 ms pulse with a sense trace; retries at 1800 ms if the bolt does not move |
+| `P` (serial) / `A` (keypad) | Pulses 1400, 1400, then 1800 ms with a sense trace; stops at the first attempt that moves the bolt |
 | `Q` (serial) | Pulse sweep 1000–2500 ms; prints the exact open time for each step |
 | `N` (serial or keypad) | Type a PIN; a verified PIN now unlocks using the same traced pulse |
 | `B` (serial) | Live feedback monitor, prints every state change |
@@ -122,7 +122,7 @@ Other changes:
 
 **Taken**
 
-1. Bench pulse starts at **1400 ms** with an 1800 ms retry; menu `4` is forbidden while the lock is wired.
+1. Bench pulses are **1400, 1400, then 1800 ms**; menu `4` is forbidden while the lock is wired.
 2. The relay is driven **open-drain** in the testbench image.
 3. Lock feedback is **bench-only** (GPIO11); the production image keeps no lock
    sensor, so `main.cpp` and the plan are untouched.
@@ -222,7 +222,7 @@ one PIN and one Telegram message.
 
 1. **Return reliability** — three runs now: 2.0 s, never, never. Repeat the
    cycle 10× and count. A fail-secure lock that stays open is a demo risk.
-2. ~~Pulse choice~~ — decided: start at **1400 ms**, retry at 1800 ms.
+2. ~~Pulse choice~~ — decided: **1400 twice, then 1800 ms**, because the first relay activation often does not conduct.
 3. **Relay reporting and dedupe** — server change, not done (see 8.3).
 4. **SNTP in live mode** — bench-only gap; worth adding so expiry is testable.
 5. **First pulse never actuates.** Three runs (1200, 1200, 1400 ms) missed, and
