@@ -20,7 +20,7 @@ Copy-Item .env.example .env
 ตั้งค่าอย่างน้อย:
 
 ```dotenv
-PORT=8001
+PORT=8012
 DEVICE_ID=device01
 ADMIN_TOKEN=<long-random-admin-token>
 DEVICE_TOKEN=<long-random-device-token>
@@ -38,10 +38,10 @@ npm install
 npm run dev
 ```
 
-ตรวจ health ที่ port 8001:
+ตรวจ health ที่ port 8012:
 
 ```powershell
-Invoke-RestMethod http://localhost:8001/healthz
+Invoke-RestMethod http://localhost:8012/healthz
 ```
 
 สถานะ runtime ถูกเก็บที่ `data/node-relay.sqlite` ซึ่งอยู่ใน `.gitignore` โดย relay จะ migrate จาก `data/node-relay.json` เดิมให้อัตโนมัติเมื่อเริ่มครั้งแรก
@@ -54,17 +54,17 @@ Invoke-RestMethod http://localhost:8001/healthz
 ```powershell
 cd frontend
 npm install
-npm run dev
+npm.cmd run dev -- -p 8011
 ```
 
-เปิด `http://localhost:3000` แล้วใช้ `ADMIN_TOKEN` เข้าสู่ระบบ หน้า dashboard
+เปิด `http://localhost:8011` แล้วใช้ `ADMIN_TOKEN` เข้าสู่ระบบ หน้า dashboard
 เรียก Node relay ผ่าน `/relay-api` proxy
 
 ## 5. จำลองบอร์ด
 
 ```powershell
 $env:DEVICE_TOKEN = "<same-device-token>"
-node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8001 --device-token $env:DEVICE_TOKEN --show-pin
+node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 --device-token $env:DEVICE_TOKEN --show-pin
 ```
 
 ตัวจำลองรองรับ PIN lifecycle, lockout, expiry, command ack, unlock และ telemetry
@@ -107,16 +107,16 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
 หน้าเว็บที่ใช้กล้อง (`/camera` ของ Next.js) ต้องเปิดผ่าน HTTPS:
 
 ```powershell
-cloudflared tunnel --url http://localhost:3000
+cloudflared tunnel --url http://localhost:8011
 ```
 
 เปิด `<tunnel-url>/camera` บนโทรศัพท์ ไม่ใช้ LAN HTTP เพราะ browser จะไม่อนุญาตกล้อง
-หน้าเว็บเรียก relay ผ่าน `/relay-api` (rewrite ไปที่พอร์ต 8001) จึงไม่ต้องเปิด tunnel ที่ 8001
+หน้าเว็บเรียก relay ผ่าน `/relay-api` (rewrite ไปที่พอร์ต 8012) จึงไม่ต้องเปิด tunnel ที่ 8012
 
 ## 9. Checklist การสาธิต
 
-- [ ] Node API Hub ทำงานที่ port 8001
-- [ ] Next.js dashboard เปิดที่ port 3000
+- [ ] Node API Hub ทำงานที่ port 8012
+- [ ] Next.js dashboard เปิดที่ port 8011
 - [ ] บอร์ดหรือ fake box polling อยู่
 - [ ] dashboard แสดง online และ telemetry ล่าสุด
 - [ ] PIN ถูกส่งจากบอร์ดผ่าน relay ส่วนกลางไป Telegram โดยไม่เข้า Node state/UI
@@ -139,7 +139,7 @@ npm.cmd run build --prefix frontend
 
 เปิด 3 terminals จากโฟลเดอร์ root ของ repository
 
-Terminal 1 — Backend relay (`8001`):
+Terminal 1 — Backend relay (`8012`):
 
 ```powershell
 cd server
@@ -151,21 +151,76 @@ Terminal 2 — Fake board:
 
 ```powershell
 $env:DEVICE_TOKEN = "<same-device-token>"
-node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8001 --device-token $env:DEVICE_TOKEN --show-pin
+node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 --device-token $env:DEVICE_TOKEN --show-pin
 ```
 
-Terminal 3 — Next.js (`8002`):
+Terminal 3 — Next.js (`8011`):
 
 ```powershell
 cd frontend
 npm install
-npm.cmd run dev -- -p 8002
+npm.cmd run dev -- -p 8011
 ```
 
 เปิดกล้องที่:
 
 ```text
-http://localhost:8002/camera
+http://localhost:8011/camera
 ```
 
-Backend ใช้ `8001` และ Next.js ใช้ `8002` เสมอ
+Backend ใช้ `8012` และ Next.js ใช้ `8011` เสมอ
+
+## Local end-to-end test: central Telegram delivery
+
+For the current local test, open three PowerShell terminals from the repository
+root. The flow is:
+
+```text
+Dashboard -> Node relay (8012) -> fake board -> Node relay -> Telegram
+```
+
+### Terminal 1 — Backend relay (`8012`)
+
+```powershell
+cd server
+npm.cmd run dev
+```
+
+Check readiness:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8012/healthz
+```
+
+If port `8012` is already in use, the relay is already running. Do not start a
+second copy.
+
+### Terminal 2 — Fake board
+
+```powershell
+cd C:\Users\pongp\Downloads\ebpj
+$env:DEVICE_TOKEN = (Get-Content .env | Where-Object { $_ -match '^DEVICE_TOKEN=' } | ForEach-Object { $_.Split('=', 2)[1] })
+node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 --device-token $env:DEVICE_TOKEN --show-pin
+```
+
+Keep this terminal open. The health response should show
+`device_online: True` and `box_online: True`.
+
+### Terminal 3 — Dashboard (`8011`)
+
+```powershell
+cd frontend
+npm.cmd run dev -- -p 8011
+```
+
+Open `http://localhost:8011`, log in with `ADMIN_TOKEN` from the root `.env`,
+then click `ออก PIN สำหรับส่งของ` on the Overview page and confirm.
+
+The fake board prints a test PIN, the central relay sends it to Telegram, and
+the command result should contain `telegram_ok: true`.
+
+For the real ESP32, stop the fake board before connecting the real device. Do
+not run two adapters for `device01` at the same time.
+
+The camera page is `http://localhost:8011/camera`. Phone camera access normally
+requires HTTPS; use the cloudflared tunnel described in section 8.

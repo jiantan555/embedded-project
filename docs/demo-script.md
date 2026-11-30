@@ -16,10 +16,10 @@ npm run dev
 
 ```powershell
 $env:DEVICE_TOKEN = "<same-device-token>"
-node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8001 --device-token $env:DEVICE_TOKEN --show-pin
+node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 --device-token $env:DEVICE_TOKEN --show-pin
 ```
 
-ตรวจ `http://localhost:3000` และให้ dashboard แสดงสถานะ Online
+ตรวจ `http://localhost:8011` และให้ dashboard แสดงสถานะ Online
 
 ## 1. Safe boot และ heartbeat
 

@@ -24,22 +24,22 @@ npm install
 npm run dev
 ```
 
-Node API Hub จะทำงานที่ `http://localhost:8001`
+Node API Hub จะทำงานที่ `http://localhost:8012`
 
 เปิด terminal อื่นเพื่อรัน dashboard:
 
 ```powershell
 cd frontend
 npm install
-npm run dev
+npm.cmd run dev -- -p 8011
 ```
 
-เปิด `http://localhost:3000`
+เปิด `http://localhost:8011`
 
 ## จำลองบอร์ดโดยไม่ใช้ฮาร์ดแวร์
 
 ```powershell
-node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8001 --device-token "$env:DEVICE_TOKEN" --show-pin
+node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 --device-token "$env:DEVICE_TOKEN" --show-pin
 ```
 
 ตัวจำลองรองรับ issue/verify PIN, expiry, lockout, revoke, status, unlock,

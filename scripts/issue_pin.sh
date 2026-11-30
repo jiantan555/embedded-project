@@ -6,7 +6,7 @@ set -eu
 #        BASE_URL=https://box.example.com ADMIN_TOKEN=... ./scripts/issue_pin.sh 60
 
 : "${ADMIN_TOKEN:?set ADMIN_TOKEN}"
-BASE_URL="${BASE_URL:-http://localhost:8001}"
+BASE_URL="${BASE_URL:-http://localhost:8012}"
 TTL="${1:-}"
 
 if [ -n "$TTL" ]; then

@@ -24,16 +24,16 @@ ingress:
   # The API also covers /api/v1/admin/*, including evidence images.
   - hostname: box.example.com
     path: ^/api/.*
-    service: http://localhost:8001
+    service: http://localhost:8012
 
   # Admin page and its /admin.js, /admin.css assets stay on the relay.
   - hostname: box.example.com
     path: ^/admin.*
-    service: http://localhost:8001
+    service: http://localhost:8012
 
   - hostname: box.example.com
     path: ^/healthz$
-    service: http://localhost:8001
+    service: http://localhost:8012
 
   # Everything else is the static phone terminal on the board.
   - hostname: box.example.com

@@ -6,7 +6,7 @@ import path from "node:path";
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
 const deviceId = option("--device-id", option("--box-id", process.env.DEVICE_ID || process.env.BOX_ID || "device01"));
-const baseUrl = (option("--base-url", process.env.BASE_URL || "http://localhost:8001")).replace(/\/$/, "");
+const baseUrl = (option("--base-url", process.env.BASE_URL || "http://localhost:8012")).replace(/\/$/, "");
 const deviceToken = option("--device-token", process.env.DEVICE_TOKEN || "");
 const stateFile = path.resolve(process.env.FAKE_BOX_STATE || `data/fake_device_${deviceId}.json`);
 const showPin = args.includes("--show-pin");
@@ -28,7 +28,8 @@ async function poll() {
     const pin = String(crypto.randomInt(0, 1000000)).padStart(6, "0"); const salt = crypto.randomBytes(16);
     state = { ...state, pinHash: hash(pin, salt), salt: salt.toString("hex"), expires: Math.floor(Date.now() / 1000) + Number(command.payload.ttl_min || ttlMin) * 60, used: false, failures: 0, lockoutUntil: 0 }; save();
     if (showPin) console.log(`[fake-device] PIN ${pin}`);
-    result = { issued: true, expires_at: state.expires, telegram_ok: false };
+    const notification = await post(`/api/v1/box/${deviceId}/pin-notification`, { pin, ttl_min: Number(command.payload.ttl_min || ttlMin), expires_at: state.expires });
+    result = { issued: true, expires_at: state.expires, telegram_ok: notification.telegram_ok === true };
   } else if (command.type === "verify_pin") {
     const locked = Date.now() / 1000 < state.lockoutUntil; const expired = state.expires && Date.now() / 1000 >= state.expires;
     const candidate = String(command.payload.pin || ""); const valid = !locked && !expired && !state.used && state.pinHash && crypto.timingSafeEqual(Buffer.from(hash(candidate, Buffer.from(state.salt, "hex")), "hex"), Buffer.from(state.pinHash, "hex"));

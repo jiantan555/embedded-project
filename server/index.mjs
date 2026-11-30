@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = Number(process.env.PORT || 8001);
+const PORT = Number(process.env.PORT || 8012);
 const DEVICE_ID = process.env.DEVICE_ID || process.env.BOX_ID || "device01";
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "change-me-admin-token";
 const DEVICE_TOKEN = process.env.DEVICE_TOKEN || "change-me-device-token";
