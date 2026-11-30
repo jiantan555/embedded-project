@@ -103,7 +103,7 @@ Added to `firmware/src/testbench_main.cpp`:
 
 | Key | Action |
 |---|---|
-| `P` (serial) / `A` (keypad) | 1200 ms pulse with a sense trace; retries at 1800 ms if the bolt does not move |
+| `P` (serial) / `A` (keypad) | 1400 ms pulse with a sense trace; retries at 1800 ms if the bolt does not move |
 | `Q` (serial) | Pulse sweep 1000–2500 ms; prints the exact open time for each step |
 | `N` (serial or keypad) | Type a PIN; a verified PIN now unlocks using the same traced pulse |
 | `B` (serial) | Live feedback monitor, prints every state change |
@@ -122,7 +122,7 @@ Other changes:
 
 **Taken**
 
-1. Bench pulse is **1200 ms**; menu `4` is forbidden while the lock is wired.
+1. Bench pulse starts at **1400 ms** with an 1800 ms retry; menu `4` is forbidden while the lock is wired.
 2. The relay is driven **open-drain** in the testbench image.
 3. Lock feedback is **bench-only** (GPIO11); the production image keeps no lock
    sensor, so `main.cpp` and the plan are untouched.
@@ -182,7 +182,7 @@ contact → bolt. The keypad path had no actuation at all before this session.
 
 The threshold is 1190–1250 ms, so a 1200 ms pulse is a coin flip: about half of
 the unlocks only finish the stroke after power is removed. The bench pulse is
-now 1200 ms with an **1800 ms retry**, and the retry is skipped while the bolt
+now 1400 ms with an **1800 ms retry**, and the retry is skipped while the bolt
 has not re-latched.
 
 ### 8.3 Relay traps that cost the most time
@@ -222,10 +222,14 @@ one PIN and one Telegram message.
 
 1. **Return reliability** — three runs now: 2.0 s, never, never. Repeat the
    cycle 10× and count. A fail-secure lock that stays open is a demo risk.
-2. **Pulse choice** — keep `1200 → 1800`, or start at 1500 ms, which sits in the
-   middle of the measured range. Human decision.
+2. ~~Pulse choice~~ — decided: start at **1400 ms**, retry at 1800 ms.
 3. **Relay reporting and dedupe** — server change, not done (see 8.3).
 4. **SNTP in live mode** — bench-only gap; worth adding so expiry is testable.
+5. **First pulse never actuates.** Three runs (1200, 1200, 1400 ms) missed, and
+   the 1800 ms retry then opened the bolt at ~1200 ms — faster than the first
+   pulse lasted. That rules out a slow actuator and points at the relay's `NO`
+   contact or its wiring not closing on the first activation. Re-seat or
+   replace the module; do not paper over it with a longer first pulse.
 
 ### 8.7 Physical keypad + camera
 

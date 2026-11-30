@@ -404,9 +404,9 @@ void showMenu() {
   Serial.println(" K Raw keypad matrix (row/col)");
   Serial.println(" 3 Active buzzer");
   Serial.println(" 4 Relay / solenoid (safe boot, pulses, clamp)");
-  Serial.println(" P Lock pulse 1200 ms, retry 1800 ms if the bolt does not move");
+  Serial.println(" P Lock pulse 1400 ms, retry 1800 ms if the bolt does not move");
   Serial.println(" Q Lock pulse sweep 1000-2500 ms (bench diagnostic)");
-  Serial.println(" A Lock pulse 1200 ms (same, from the keypad)");
+  Serial.println(" A Lock pulse 1400 ms (same, from the keypad)");
   Serial.println(" B Lock sense monitor (GPIO11 feedback)");
   Serial.println(" D DIAGNOSTIC 1 s pulse (over spec, one shot)");
   Serial.println(" 5 Wi-Fi + SNTP");
@@ -646,8 +646,8 @@ uint32_t pulseAndWatch(uint32_t duration_ms) {
 }
 
 void testLockPulse() {
-  Serial.println("[test] lock pulse: 1200 ms, 1800 ms fallback");
-  const uint32_t short_ms = 1200;
+  Serial.println("[test] lock pulse: 1400 ms, 1800 ms fallback");
+  const uint32_t short_ms = 1400;
   const uint32_t long_ms = 1800;
 
   uint32_t opened_at = pulseAndWatch(short_ms);
@@ -661,7 +661,7 @@ void testLockPulse() {
                     static_cast<unsigned long>(short_ms),
                     static_cast<unsigned long>(opened_at));
     }
-    lcdShow("Lock opened", "1200 ms");
+    lcdShow("Lock opened", "1400 ms");
     return;
   }
 
