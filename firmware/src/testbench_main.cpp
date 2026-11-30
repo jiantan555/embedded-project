@@ -375,7 +375,8 @@ void showMenu() {
   Serial.println(" K Raw keypad matrix (row/col)");
   Serial.println(" 3 Active buzzer");
   Serial.println(" 4 Relay / solenoid (safe boot, pulses, clamp)");
-  Serial.println(" P Lock pulse 1200 ms (XG-07E needs ~900 ms)");
+  Serial.println(" P Lock pulse 1200 ms, retry 1800 ms if the bolt does not move");
+  Serial.println(" Q Lock pulse sweep 1000-2500 ms (bench diagnostic)");
   Serial.println(" A Lock pulse 1200 ms (same, from the keypad)");
   Serial.println(" B Lock sense monitor (GPIO11 feedback)");
   Serial.println(" D DIAGNOSTIC 1 s pulse (over spec, one shot)");
@@ -496,43 +497,164 @@ void testRelay() {
 // holds the relay far longer. This is the safe bench pulse for a real lock.
 const char *lockState(int level) { return level == TB_LOCK_SENSE_LOCKED ? "LOCKED" : "OPEN"; }
 
-void testLockPulse() {
-  Serial.println("[test] lock pulse + sense trace (1200 ms)");
+// Bench diagnostic: find the shortest energise that actually moves the bolt.
+// Each step waits for the bolt to re-latch, so a weak supply or a slow actuator
+// shows up as a threshold between two durations instead of a guess.
+void testLockSweep() {
+  const uint32_t durations[] = {1000, 1200, 1500, 1800, 2000, 2500};
+  Serial.println("[test] lock pulse sweep: shortest pulse that opens the bolt");
   relayWrite(false);
-  delay(300);
+  for (uint32_t d : durations) {
+    uint32_t waited = 0;
+    while (digitalRead(TB_LOCK_SENSE) != TB_LOCK_SENSE_LOCKED && waited < 6000) {
+      delay(20);
+      waited += 20;
+    }
+    if (digitalRead(TB_LOCK_SENSE) != TB_LOCK_SENSE_LOCKED) {
+      Serial.printf("[sweep] %lu ms: skipped, bolt still %s after 6 s\n",
+                    static_cast<unsigned long>(d), lockState(digitalRead(TB_LOCK_SENSE)));
+      break;
+    }
+    delay(300);
+    const uint32_t t0 = millis();
+    relayWrite(true);
+    uint32_t opened_at = 0;
+    bool opened = false;
+    while (millis() - t0 < d + 300) {
+      if (digitalRead(TB_LOCK_SENSE) != TB_LOCK_SENSE_LOCKED) {
+        opened_at = millis() - t0;
+        opened = true;
+        break;
+      }
+      delay(10);
+    }
+    relayWrite(false);
+    if (opened) {
+      Serial.printf("[sweep] %lu ms -> OPEN at %lu ms\n",
+                    static_cast<unsigned long>(d), static_cast<unsigned long>(opened_at));
+      delay(2500);
+    } else {
+      Serial.printf("[sweep] %lu ms -> no movement\n", static_cast<unsigned long>(d));
+    }
+  }
+  relayWrite(false);
+  Serial.println("[sweep] done; relay inactive");
+  lcdShow("Sweep done", "S = menu");
+}
+
+// True once the bolt is back in the locked position.
+bool waitForLatch(uint32_t timeout_ms) {
+  const uint32_t start = millis();
+  while (millis() - start < timeout_ms) {
+    if (digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED) {
+      return true;
+    }
+    delay(20);
+  }
+  return digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED;
+}
+
+// One energise attempt with a full sense trace. Returns the time, relative to
+// relay ON, at which the switch first reported OPEN, or 0 if the bolt never
+// moved. Watching past the release matters: a sagging supply finishes the
+// stroke late, and that is exactly the case worth knowing about.
+uint32_t pulseAndWatch(uint32_t duration_ms) {
+  relayWrite(false);
+  delay(200);
 
   int last = digitalRead(TB_LOCK_SENSE);
+  if (last != TB_LOCK_SENSE_LOCKED) {
+    Serial.println("[lock] bolt is OPEN before the pulse; latch it and re-run");
+    return 0;
+  }
+
   const uint32_t t_start = millis();
   Serial.printf("[lock] t=0 sense=%s relay=%d\n", lockState(last), digitalRead(TB_RELAY_PIN));
 
-  // 4 s window at 50 ms, relay closes at 500 ms and opens 1200 ms later.
-  for (int i = 1; i <= 80; i++) {
-    if (i == 10) {
-      relayWrite(true);
-      Serial.printf("[lock] t=%lu relay ON level=%d\n",
-                    static_cast<unsigned long>(millis() - t_start), digitalRead(TB_RELAY_PIN));
-    }
-    if (i == 34) {
-      relayWrite(false);
-      Serial.printf("[lock] t=%lu relay OFF level=%d\n",
-                    static_cast<unsigned long>(millis() - t_start), digitalRead(TB_RELAY_PIN));
-    }
-    delay(50);
+  relayWrite(true);
+  Serial.printf("[lock] t=%lu relay ON level=%d\n",
+                static_cast<unsigned long>(millis() - t_start), digitalRead(TB_RELAY_PIN));
+
+  uint32_t opened_at = 0;
+  while (millis() - t_start < duration_ms) {
+    delay(10);
     const int level = digitalRead(TB_LOCK_SENSE);
     if (level != last) {
-      Serial.printf("[lock] t=%lu sense=%s\n", static_cast<unsigned long>(millis() - t_start),
-                    lockState(level));
+      const uint32_t t = millis() - t_start;
+      Serial.printf("[lock] t=%lu sense=%s\n", static_cast<unsigned long>(t), lockState(level));
       last = level;
+      if (level != TB_LOCK_SENSE_LOCKED && opened_at == 0) {
+        opened_at = t;
+      }
     }
   }
 
   relayWrite(false);
-  const int after = digitalRead(TB_LOCK_SENSE);
-  Serial.printf("[lock] done; final sense=%s\n", lockState(after));
-  if (after == last && last != TB_LOCK_SENSE_LOCKED) {
-    Serial.println("[lock] the switch never closed: does the hook physically move? is the relay clicking?");
+  Serial.printf("[lock] t=%lu relay OFF level=%d\n",
+                static_cast<unsigned long>(millis() - t_start), digitalRead(TB_RELAY_PIN));
+
+  // Keep following the switch: a late open still counts as movement, and the
+  // time it takes to re-latch is the health check on the return spring.
+  const uint32_t watch_end = millis() + 2500;
+  while (millis() < watch_end) {
+    delay(10);
+    const int level = digitalRead(TB_LOCK_SENSE);
+    if (level != last) {
+      const uint32_t t = millis() - t_start;
+      Serial.printf("[lock] t=%lu sense=%s\n", static_cast<unsigned long>(t), lockState(level));
+      last = level;
+      if (level != TB_LOCK_SENSE_LOCKED && opened_at == 0) {
+        opened_at = t;
+      }
+    }
   }
-  lcdShow("Lock done", "S = menu");
+
+  Serial.printf("[lock] done; %lu ms pulse, final sense=%s\n",
+                static_cast<unsigned long>(duration_ms),
+                lockState(digitalRead(TB_LOCK_SENSE)));
+  return opened_at;
+}
+
+void testLockPulse() {
+  Serial.println("[test] lock pulse: 1200 ms, 1800 ms fallback");
+  const uint32_t short_ms = 1200;
+  const uint32_t long_ms = 1800;
+
+  uint32_t opened_at = pulseAndWatch(short_ms);
+  if (opened_at > 0) {
+    if (opened_at <= short_ms) {
+      Serial.printf("[lock] %lu ms was enough (opened at %lu ms)\n",
+                    static_cast<unsigned long>(short_ms),
+                    static_cast<unsigned long>(opened_at));
+    } else {
+      Serial.printf("[lock] %lu ms was marginal: the bolt only opened at %lu ms, after release\n",
+                    static_cast<unsigned long>(short_ms),
+                    static_cast<unsigned long>(opened_at));
+    }
+    lcdShow("Lock opened", "1200 ms");
+    return;
+  }
+
+  Serial.printf("[lock] %lu ms did not move the bolt; trying %lu ms\n",
+                static_cast<unsigned long>(short_ms), static_cast<unsigned long>(long_ms));
+  // Never energise a jammed actuator: give the spring a chance to bring the
+  // bolt back first, otherwise the second pulse just heats the coil.
+  if (!waitForLatch(4000)) {
+    Serial.println("[lock] bolt did not re-latch before the retry; stopping (check the mechanism)");
+    lcdShow("No re-latch", "check lock");
+    return;
+  }
+
+  opened_at = pulseAndWatch(long_ms);
+  if (opened_at > 0) {
+    Serial.printf("[lock] fallback worked: %lu ms opened it at %lu ms\n",
+                  static_cast<unsigned long>(long_ms),
+                  static_cast<unsigned long>(opened_at));
+    lcdShow("Lock opened", "1800 ms");
+  } else {
+    Serial.println("[lock] both pulses failed: check supply, wiring, or the lock");
+    lcdShow("Lock FAILED", "check supply");
+  }
 }
 
 void testLockSense() {
@@ -865,6 +987,9 @@ void handleMenuKey(char key) {
     case 'P':
       testLockPulse();
       break;
+    case 'Q':
+      testLockSweep();
+      break;
     case 'A':
       testLockPulse();
       break;
@@ -981,7 +1106,14 @@ void tickPinEntry() {
                   result.locked_out, result.attempts_left);
     lcdShow(result.pin_ok ? "PIN OK" : "PIN FAIL",
             result.locked_out ? "LOCKED OUT" : "");
-    delay(1200);
+    if (result.pin_ok) {
+      // Bench-only end-to-end check: a verified PIN drives the lock exactly
+      // like the production unlock path, with the sense trace attached.
+      Serial.println("[pin] PIN OK -> unlocking");
+      testLockPulse();
+    } else {
+      delay(1200);
+    }
     showMenu();
     return;
   }
@@ -989,6 +1121,17 @@ void tickPinEntry() {
 }
 
 void tickLive() {
+  // Recover like production does. Without this, a deauth after a beacon loss
+  // leaves the radio holding a stale PMK and it never rejoins on its own.
+  static uint32_t next_wifi = 0;
+  if (WiFi.status() != WL_CONNECTED) {
+    if (millis() >= next_wifi) {
+      Serial.printf("[live] wifi down status=%d; reconnecting\n",
+                    static_cast<int>(WiFi.status()));
+      wifiConnect(6000);
+      next_wifi = millis() + 3000;
+    }
+  }
   protocol.tick();
   const char key = readInput();
   if (key == 'S') {
