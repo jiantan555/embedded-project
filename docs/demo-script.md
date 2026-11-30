@@ -33,11 +33,12 @@ lock state และ firmware ไปยัง Node relay
 
 ## 3. Unlock flow
 
-1. ใส่ PIN บนหน้าโทรศัพท์
-2. ส่งภาพและ PIN ไปยัง relay
-3. relay ขอ `verify_pin` จากบอร์ด
-4. ตรวจ face presence
-5. ส่ง `unlock` และรอ ack
+1. เปิดหน้า `/camera` บนโทรศัพท์ (ต้องเป็น HTTPS หรือ localhost)
+2. MediaPipe ตรวจใบหน้าในเบราว์เซอร์ แล้วใส่ PIN บนแป้นของหน้านั้น
+3. หน้าเว็บส่ง `{ pin, face_present }` แบบ JSON ไปที่ relay — ไม่ได้อัปโหลดภาพไปกับคำขอ
+   (ภาพ snapshot ยังอัปโหลดแยกทุก ~2 วินาทีเพื่อให้ dashboard ดูได้)
+4. relay ขอ `verify_pin` จากบอร์ด
+5. ส่ง `unlock` (2000 ms) และรอ ack
 6. dashboard/event แสดงผลสำเร็จหลังบอร์ดตอบกลับเท่านั้น
 
 ## 4. Wrong PIN / lockout

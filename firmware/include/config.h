@@ -1,7 +1,9 @@
 #pragma once
 
 // Hardware / safety
-#define RELAY_PIN 18
+#ifndef RELAY_PIN
+#define RELAY_PIN 18               // the bench build overrides this to its own pin
+#endif
 #define RELAY_ACTIVE_LOW 1          // bench-verify before trusting; wrong = unlocked at boot
 #define UNLOCK_MIN_MS 1000
 #define UNLOCK_MAX_MS 8000

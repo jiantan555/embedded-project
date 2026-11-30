@@ -38,6 +38,10 @@
 #include "tls_roots.h"
 #endif
 
+// protocol.cpp actuates RELAY_PIN, the menu uses TB_RELAY_PIN. Live mode would
+// silently toggle a keypad row if the build flag ever drifted from the map.
+static_assert(TB_RELAY_PIN == RELAY_PIN, "testbench RELAY_PIN must match TB_RELAY_PIN");
+
 namespace {
 
 enum Mode { MODE_MENU, MODE_KEYPAD, MODE_PIN_ENTRY, MODE_LIVE };

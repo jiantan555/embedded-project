@@ -12,6 +12,9 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "change-me-admin-token";
 const DEVICE_TOKEN = process.env.DEVICE_TOKEN || "change-me-device-token";
 const ONLINE_WINDOW_S = Number(process.env.ONLINE_WINDOW_S || 60);
 const COMMAND_TTL_S = Number(process.env.COMMAND_TTL_S || 60);
+// The XG-07E finishes its stroke ~1250 ms after energising; 2000 ms keeps the
+// margin the field measurement showed without holding a 500 ms-rated coil for 5 s.
+const UNLOCK_REQUEST_MS = Number(process.env.UNLOCK_REQUEST_MS || 2000);
 const EMERGENCY_WINDOW_S = 15 * 60;
 const EMERGENCY_MAX_REQUESTS = 3;
 const DB_FILE = process.env.NODE_DB_FILE || path.join(ROOT, "data", "node-relay.sqlite");
@@ -193,10 +196,24 @@ function waitCommand(seconds, res) {
     commandWaiters.push(deliver);
   });
 }
+function cancelCommand(commandId) {
+  const before = commandQueue.length;
+  commandQueue = commandQueue.filter((queued) => queued.id !== commandId);
+  commandTypes.delete(commandId);
+  if (commandQueue.length !== before) persistSoon();
+}
+
 function enqueueAndWait(type, payload, timeout = 15000, options = {}) {
   const item = command(type, payload, options);
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pendingAcks.delete(item.id); reject(new Error("BOX_OFFLINE")); }, timeout);
+    const timer = setTimeout(() => {
+      pendingAcks.delete(item.id);
+      // An undelivered command must not fire later: the caller is being told it
+      // failed, and a stale issue_pin or unlock is a real action, not a no-op.
+      const delivered = !commandQueue.some((queued) => queued.id === item.id);
+      if (!delivered) cancelCommand(item.id);
+      reject(new Error(delivered ? "ACK_TIMEOUT" : "BOX_OFFLINE"));
+    }, timeout);
     pendingAcks.set(item.id, (ack) => { clearTimeout(timer); pendingAcks.delete(item.id); resolve({ command_id: item.id, ...ack }); });
   });
 }
@@ -295,13 +312,16 @@ async function handle(req, res) {
         event(verified.result?.locked_out ? "pin_locked_out" : "pin_invalid", { request_id: verifyPayload.request_id });
         return resultError(res, verified.result?.locked_out ? "LOCKED_OUT" : "PIN_INVALID");
       }
-      const unlocked = await enqueueAndWait("unlock", { duration_ms: 5000 }, 15000);
+      const unlocked = await enqueueAndWait("unlock", { duration_ms: UNLOCK_REQUEST_MS }, 15000);
       if (unlocked.status !== "ok") return resultError(res, "UNLOCK_FAILED");
       event("unlock_success", { method: "mobile_mediapipe" });
       return json(res, 200, { success: true, box_acked: true });
-    } catch {
+    } catch (error) {
       verifyPayload.pin = "";
-      return resultError(res, "BOX_OFFLINE");
+      // Distinguish "the box never got it" from "the box has it but did not
+      // answer": the second one may still actuate, so the caller must not be
+      // told the unlock simply failed.
+      return resultError(res, error?.message === "ACK_TIMEOUT" ? "ACK_TIMEOUT" : "BOX_OFFLINE");
     }
   }
 
@@ -357,7 +377,7 @@ async function handle(req, res) {
       if (route === "emergency-open") event((await sendEmergencyAlert(payload.reason.trim())) ? "emergency_alert_sent" : "emergency_alert_failed", { source: "webhook" });
       return json(res, 200, { success: ack.status === "ok", result: ack.result || {} });
     }
-    catch { return resultError(res, "BOX_OFFLINE"); }
+    catch (error) { return resultError(res, error?.message === "ACK_TIMEOUT" ? "ACK_TIMEOUT" : "BOX_OFFLINE"); }
   }
   return json(res, 404, { detail: "not found" });
 }

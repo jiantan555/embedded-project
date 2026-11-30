@@ -104,13 +104,14 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
 
 ## 8. HTTPS สำหรับหน้าโทรศัพท์
 
-หน้าเว็บที่ใช้กล้องต้องเปิดผ่าน HTTPS:
+หน้าเว็บที่ใช้กล้อง (`/camera` ของ Next.js) ต้องเปิดผ่าน HTTPS:
 
 ```powershell
-cloudflared tunnel --url http://localhost:8001
+cloudflared tunnel --url http://localhost:3000
 ```
 
-ใช้ tunnel URL บนโทรศัพท์ ไม่ใช้ LAN HTTP เพราะ browser จะไม่อนุญาตกล้อง
+เปิด `<tunnel-url>/camera` บนโทรศัพท์ ไม่ใช้ LAN HTTP เพราะ browser จะไม่อนุญาตกล้อง
+หน้าเว็บเรียก relay ผ่าน `/relay-api` (rewrite ไปที่พอร์ต 8001) จึงไม่ต้องเปิด tunnel ที่ 8001
 
 ## 9. Checklist การสาธิต
 
