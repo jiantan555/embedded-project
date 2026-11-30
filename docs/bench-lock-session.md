@@ -103,7 +103,9 @@ Added to `firmware/src/testbench_main.cpp`:
 
 | Key | Action |
 |---|---|
-| `P` (serial) / `A` (keypad) | One 1200 ms lock pulse with a sense trace |
+| `P` (serial) / `A` (keypad) | 1200 ms pulse with a sense trace; retries at 1800 ms if the bolt does not move |
+| `Q` (serial) | Pulse sweep 1000–2500 ms; prints the exact open time for each step |
+| `N` (serial or keypad) | Type a PIN; a verified PIN now unlocks using the same traced pulse |
 | `B` (serial) | Live feedback monitor, prints every state change |
 | `4` | Unchanged, but **must not be used with a 500 ms-rated lock** (1 s and 2 s holds) |
 
@@ -150,3 +152,77 @@ Other changes:
   never sources current into a 5 V input.
 - Run the keypad monitor (`2`) once the port is on the native USB socket, and
   re-check the LCD (`1`) when it is wired.
+
+## 8. 2026-11-30 — PIN unlock end to end, pulse fallback
+
+Bench image `0f6e85e`. LCD still not wired, so every result below is read from
+the serial console; the PIN is never printed.
+
+### 8.1 What was verified
+
+| Step | Evidence |
+|---|---|
+| Relay issues a PIN | `[pin] issued (telegram=ok)` |
+| Telegram delivery | a new 6-digit PIN arrived on the phone |
+| Keypad entry and local verify | `[pin] verify -> ok=1 locked=0 left=3` |
+| Unlock | `[lock] t=0 relay ON` → `sense=OPEN` |
+| Single use | same PIN again → `ok=0`, `left=0`, no `[lock]` lines |
+
+So the full chain works: relay → board → Telegram → keypad → verify → relay
+contact → bolt. The keypad path had no actuation at all before this session.
+
+### 8.2 Lock timing (wall charger, 5 V, 1200 ms pulse)
+
+| Run | Bolt opens (after energise) | Re-latch (after release) |
+|---|---|---|
+| Sweep 1000 ms, power bank | 1160 ms | never, 6 s window |
+| `P`, wall charger | 1050 ms | 2000 ms |
+| `P`, PIN-unlock run | 1250 ms — **after** release | never, 2.35 s window |
+| `P`, final | 1190 ms | still open at end of trace |
+
+The threshold is 1190–1250 ms, so a 1200 ms pulse is a coin flip: about half of
+the unlocks only finish the stroke after power is removed. The bench pulse is
+now 1200 ms with an **1800 ms retry**, and the retry is skipped while the bolt
+has not re-latched.
+
+### 8.3 Relay traps that cost the most time
+
+| Symptom | Cause | Rule |
+|---|---|---|
+| Admin `issue-pin` returned `BOX_OFFLINE`, yet a new PIN still arrived | `enqueueAndWait` gives up after 15 s; the command stays queued and later executes | never retry blindly — check Telegram and the `commands` table |
+| Three `issue_pin` rows queued | six retries, each enqueued before it timed out | each issue overwrites the PIN; only the newest message works |
+| Board never rejoined Wi-Fi | deauth `reason=201/202` leaves a stale PMK | live mode now resets the radio like production |
+| Ack never recorded | the board left live mode (`S`) right after the command | stop live mode only after the ack |
+
+Clearing the queue has to happen with the relay stopped — `persistSoon()`
+rewrites `commands` from memory:
+
+```
+kill <relay pid>
+sqlite3 data/node-relay.sqlite "delete from commands; pragma wal_checkpoint(TRUNCATE);"
+node --env-file=../.env index.mjs
+```
+
+This needs a real fix in `server/index.mjs`: return a distinct "queued, no ack"
+state instead of `BOX_OFFLINE`, and dedupe `issue_pin` so one admin action is
+one PIN and one Telegram message.
+
+### 8.4 Network facts
+
+- **ChulaWiFi is WPA-EAP** (802.1X). `WiFi.begin(ssid, pass)` cannot join it, so
+  the board has no usable campus network.
+- Working setup: phone hotspot `TheA52`, laptop `10.45.97.14`, board DHCP
+  `10.45.97.194`. `secrets.h` already points at `http://10.45.97.14:8001`.
+- Live mode does not run SNTP, so **PIN expiry is disabled on the bench**.
+  Production syncs time at boot; do not read bench expiry results as real.
+- The hotspot does deauth the ESP32 (`reason=201/202`); the bench reconnect loop
+  recovers it, but expect a few seconds of outage after a drop.
+
+### 8.5 Open after this session
+
+1. **Return reliability** — three runs now: 2.0 s, never, never. Repeat the
+   cycle 10× and count. A fail-secure lock that stays open is a demo risk.
+2. **Pulse choice** — keep `1200 → 1800`, or start at 1500 ms, which sits in the
+   middle of the measured range. Human decision.
+3. **Relay reporting and dedupe** — server change, not done (see 8.3).
+4. **SNTP in live mode** — bench-only gap; worth adding so expiry is testable.
