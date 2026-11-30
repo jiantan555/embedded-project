@@ -257,3 +257,43 @@ keys (`4 P A Q D`) now need a second press within 5 s, and live mode logs
 
 Measured with the physical keypad: the 1200 ms attempt did not move the bolt,
 the 1800 ms fallback opened it at 1210 ms.
+
+### 8.8 Future improvement — relay contact reliability
+
+**Symptom.** The first pulse after the lock has been sitting never actuates.
+The next identical pulse opens the bolt at ~1180–1210 ms.
+
+| Run | Pulse 1 | Result | Pulse 2 | Result |
+|---|---|---|---|---|
+| 1 | 1200 ms | no movement | 1800 ms | open at 1210 ms |
+| 2 (keypad) | 1200 ms | no movement | 1800 ms | open at 1210 ms |
+| 3 | 1400 ms | no movement | 1800 ms | open at 1200 ms |
+| 4 | 1400 ms | no movement | **1400 ms** | open at 1180 ms |
+
+Run 4 is the decisive one: a 1400 ms pulse missed and the *same* 1400 ms pulse
+immediately after succeeded. Stroke time cannot explain that — the first
+activation is not delivering current. The suspect is the contact side (`NO`
+terminal, screw, or the module's contact), which is the same fault that made
+`NC` work while `NO` failed before the move.
+
+**Why it matters beyond the bench**
+
+- The bench ladder (1400 / 1400 / 1800 ms) hides it, at the cost of roughly 2 s
+  of dead time and two coil energises per unlock.
+- **Production has no lock-sense switch**, so it cannot retry. A flaky contact
+  means the first unlock silently does nothing — the user presses the PIN again
+  and the second one works, which looks like a software bug.
+
+**Options, cheapest first**
+
+1. Re-seat and clean the `NO` terminal (fresh copper, tight screw); re-run `P`
+   and expect `attempt 1: 1400 ms was enough`.
+2. Replace the relay module. Combine with the 3.3 V-compatible driver noted in
+   section 6, since the opto input is already marginal at 3.3 V.
+3. If the module is kept, add an NPN driver (or Schottky + 10 kΩ pull-up) so
+   the ESP32 never sources current into a 5 V input.
+4. Once the contact is trustworthy, collapse the ladder to a single 1400 ms
+   pulse and keep the sense check only as a safety net.
+
+**Do not** treat this as a timing problem. Three different durations failed on
+the first pulse; lengthening it changes nothing but the heat in the coil.
