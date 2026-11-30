@@ -103,7 +103,7 @@ Added to `firmware/src/testbench_main.cpp`:
 
 | Key | Action |
 |---|---|
-| `P` (serial) / `A` (keypad) | 1200 ms pulse with a sense trace; retries at 1800 ms if the bolt does not move |
+| `P` (serial) / `A` (keypad) | Pulses 1400, 1400, then 1800 ms with a sense trace; stops at the first attempt that moves the bolt |
 | `Q` (serial) | Pulse sweep 1000–2500 ms; prints the exact open time for each step |
 | `N` (serial or keypad) | Type a PIN; a verified PIN now unlocks using the same traced pulse |
 | `B` (serial) | Live feedback monitor, prints every state change |
@@ -122,7 +122,7 @@ Other changes:
 
 **Taken**
 
-1. Bench pulse is **1200 ms**; menu `4` is forbidden while the lock is wired.
+1. Bench pulses are **1400, 1400, then 1800 ms**; menu `4` is forbidden while the lock is wired.
 2. The relay is driven **open-drain** in the testbench image.
 3. Lock feedback is **bench-only** (GPIO11); the production image keeps no lock
    sensor, so `main.cpp` and the plan are untouched.
@@ -182,7 +182,7 @@ contact → bolt. The keypad path had no actuation at all before this session.
 
 The threshold is 1190–1250 ms, so a 1200 ms pulse is a coin flip: about half of
 the unlocks only finish the stroke after power is removed. The bench pulse is
-now 1200 ms with an **1800 ms retry**, and the retry is skipped while the bolt
+now 1400 ms with an **1800 ms retry**, and the retry is skipped while the bolt
 has not re-latched.
 
 ### 8.3 Relay traps that cost the most time
@@ -222,10 +222,14 @@ one PIN and one Telegram message.
 
 1. **Return reliability** — three runs now: 2.0 s, never, never. Repeat the
    cycle 10× and count. A fail-secure lock that stays open is a demo risk.
-2. **Pulse choice** — keep `1200 → 1800`, or start at 1500 ms, which sits in the
-   middle of the measured range. Human decision.
+2. ~~Pulse choice~~ — decided: **1400 twice, then 1800 ms**, because the first relay activation often does not conduct.
 3. **Relay reporting and dedupe** — server change, not done (see 8.3).
 4. **SNTP in live mode** — bench-only gap; worth adding so expiry is testable.
+5. **First pulse never actuates.** Three runs (1200, 1200, 1400 ms) missed, and
+   the 1800 ms retry then opened the bolt at ~1200 ms — faster than the first
+   pulse lasted. That rules out a slow actuator and points at the relay's `NO`
+   contact or its wiring not closing on the first activation. Re-seat or
+   replace the module; do not paper over it with a longer first pulse.
 
 ### 8.7 Physical keypad + camera
 
@@ -253,3 +257,43 @@ keys (`4 P A Q D`) now need a second press within 5 s, and live mode logs
 
 Measured with the physical keypad: the 1200 ms attempt did not move the bolt,
 the 1800 ms fallback opened it at 1210 ms.
+
+### 8.8 Future improvement — relay contact reliability
+
+**Symptom.** The first pulse after the lock has been sitting never actuates.
+The next identical pulse opens the bolt at ~1180–1210 ms.
+
+| Run | Pulse 1 | Result | Pulse 2 | Result |
+|---|---|---|---|---|
+| 1 | 1200 ms | no movement | 1800 ms | open at 1210 ms |
+| 2 (keypad) | 1200 ms | no movement | 1800 ms | open at 1210 ms |
+| 3 | 1400 ms | no movement | 1800 ms | open at 1200 ms |
+| 4 | 1400 ms | no movement | **1400 ms** | open at 1180 ms |
+
+Run 4 is the decisive one: a 1400 ms pulse missed and the *same* 1400 ms pulse
+immediately after succeeded. Stroke time cannot explain that — the first
+activation is not delivering current. The suspect is the contact side (`NO`
+terminal, screw, or the module's contact), which is the same fault that made
+`NC` work while `NO` failed before the move.
+
+**Why it matters beyond the bench**
+
+- The bench ladder (1400 / 1400 / 1800 ms) hides it, at the cost of roughly 2 s
+  of dead time and two coil energises per unlock.
+- **Production has no lock-sense switch**, so it cannot retry. A flaky contact
+  means the first unlock silently does nothing — the user presses the PIN again
+  and the second one works, which looks like a software bug.
+
+**Options, cheapest first**
+
+1. Re-seat and clean the `NO` terminal (fresh copper, tight screw); re-run `P`
+   and expect `attempt 1: 1400 ms was enough`.
+2. Replace the relay module. Combine with the 3.3 V-compatible driver noted in
+   section 6, since the opto input is already marginal at 3.3 V.
+3. If the module is kept, add an NPN driver (or Schottky + 10 kΩ pull-up) so
+   the ESP32 never sources current into a 5 V input.
+4. Once the contact is trustworthy, collapse the ladder to a single 1400 ms
+   pulse and keep the sense check only as a safety net.
+
+**Do not** treat this as a timing problem. Three different durations failed on
+the first pulse; lengthening it changes nothing but the heat in the coil.

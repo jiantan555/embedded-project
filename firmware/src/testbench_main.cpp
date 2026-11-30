@@ -403,9 +403,9 @@ void showMenu() {
   Serial.println(" K Raw keypad matrix (row/col)");
   Serial.println(" 3 Active buzzer");
   Serial.println(" 4 Relay / solenoid (safe boot, pulses, clamp)");
-  Serial.println(" P Lock pulse 1200 ms, retry 1800 ms if the bolt does not move");
+  Serial.println(" P Lock pulse 1400, 1400, then 1800 ms");
   Serial.println(" Q Lock pulse sweep 1000-2500 ms (bench diagnostic)");
-  Serial.println(" A Lock pulse 1200 ms (same, from the keypad)");
+  Serial.println(" A Lock pulse 1400, 1400, then 1800 ms (same, from the keypad)");
   Serial.println(" B Lock sense monitor (GPIO11 feedback)");
   Serial.println(" D DIAGNOSTIC 1 s pulse (over spec, one shot)");
   Serial.println(" 5 Wi-Fi + SNTP");
@@ -645,45 +645,47 @@ uint32_t pulseAndWatch(uint32_t duration_ms) {
 }
 
 void testLockPulse() {
-  Serial.println("[test] lock pulse: 1200 ms, 1800 ms fallback");
-  const uint32_t short_ms = 1200;
-  const uint32_t long_ms = 1800;
+  // 1400 twice, then 1800. On this bench the first activation of the relay
+  // often does not conduct, so the second try is the one that usually works;
+  // the 1800 ms step only exists for a genuinely slow stroke.
+  const uint32_t durations[] = {1400, 1400, 1800};
+  const uint8_t attempts = sizeof(durations) / sizeof(durations[0]);
+  Serial.println("[test] lock pulse: 1400, 1400, then 1800 ms");
 
-  uint32_t opened_at = pulseAndWatch(short_ms);
-  if (opened_at > 0) {
-    if (opened_at <= short_ms) {
-      Serial.printf("[lock] %lu ms was enough (opened at %lu ms)\n",
-                    static_cast<unsigned long>(short_ms),
-                    static_cast<unsigned long>(opened_at));
-    } else {
-      Serial.printf("[lock] %lu ms was marginal: the bolt only opened at %lu ms, after release\n",
-                    static_cast<unsigned long>(short_ms),
-                    static_cast<unsigned long>(opened_at));
+  for (uint8_t i = 0; i < attempts; i++) {
+    const uint32_t duration = durations[i];
+    if (i > 0) {
+      // Never energise a jammed actuator: give the spring a chance to bring
+      // the bolt back first, otherwise the retry just heats the coil.
+      if (!waitForLatch(4000)) {
+        Serial.println("[lock] bolt did not re-latch before the retry; stopping (check the mechanism)");
+        lcdShow("No re-latch", "check lock");
+        return;
+      }
+      Serial.printf("[lock] retry %u/%u: %lu ms\n", static_cast<unsigned int>(i + 1),
+                    static_cast<unsigned int>(attempts), static_cast<unsigned long>(duration));
     }
-    lcdShow("Lock opened", "1200 ms");
-    return;
+
+    const uint32_t opened_at = pulseAndWatch(duration);
+    if (opened_at > 0) {
+      if (opened_at <= duration) {
+        Serial.printf("[lock] attempt %u: %lu ms was enough (opened at %lu ms)\n",
+                      static_cast<unsigned int>(i + 1), static_cast<unsigned long>(duration),
+                      static_cast<unsigned long>(opened_at));
+      } else {
+        Serial.printf("[lock] attempt %u: %lu ms was marginal (opened late at %lu ms)\n",
+                      static_cast<unsigned int>(i + 1), static_cast<unsigned long>(duration),
+                      static_cast<unsigned long>(opened_at));
+      }
+      lcdShow("Lock opened", i == 0 ? "1400 ms" : (i == 1 ? "2nd 1400" : "1800 ms"));
+      return;
+    }
+    Serial.printf("[lock] attempt %u: %lu ms did not move the bolt\n",
+                  static_cast<unsigned int>(i + 1), static_cast<unsigned long>(duration));
   }
 
-  Serial.printf("[lock] %lu ms did not move the bolt; trying %lu ms\n",
-                static_cast<unsigned long>(short_ms), static_cast<unsigned long>(long_ms));
-  // Never energise a jammed actuator: give the spring a chance to bring the
-  // bolt back first, otherwise the second pulse just heats the coil.
-  if (!waitForLatch(4000)) {
-    Serial.println("[lock] bolt did not re-latch before the retry; stopping (check the mechanism)");
-    lcdShow("No re-latch", "check lock");
-    return;
-  }
-
-  opened_at = pulseAndWatch(long_ms);
-  if (opened_at > 0) {
-    Serial.printf("[lock] fallback worked: %lu ms opened it at %lu ms\n",
-                  static_cast<unsigned long>(long_ms),
-                  static_cast<unsigned long>(opened_at));
-    lcdShow("Lock opened", "1800 ms");
-  } else {
-    Serial.println("[lock] both pulses failed: check supply, wiring, or the lock");
-    lcdShow("Lock FAILED", "check supply");
-  }
+  Serial.println("[lock] all three pulses failed: check supply, wiring, or the lock");
+  lcdShow("Lock FAILED", "check supply");
 }
 
 void testLockSense() {
