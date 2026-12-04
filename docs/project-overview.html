@@ -1135,9 +1135,9 @@ lock blue   ── PSU −
     </div>
 
     <div class="strip" style="margin-top:3mm">
-      <div class="it"><div class="l">Lid LDR</div><div class="v">GPIO 1 · ADC1, open/closed</div></div>
-      <div class="it"><div class="l">MPU6050 theft</div><div class="v">GPIO 9 / 10 · tilt + shock</div></div>
-      <div class="it"><div class="l">Alarm siren</div><div class="v">GPIO 12 · 5 V, sound only</div></div>
+      <div class="it"><div class="l">Lid LDR</div><div class="v">GPIO 1 · direct, pull-up</div></div>
+      <div class="it"><div class="l">MPU6050 theft</div><div class="v">GPIO 9/10 · arm 10 s, 2 g</div></div>
+      <div class="it"><div class="l">Alarm siren</div><div class="v">GPIO 12 · 5 V, 85 dB</div></div>
       <div class="it"><div class="l">Status LEDs</div><div class="v">PIN 38–40 · face 41</div></div>
     </div>
 
@@ -1333,6 +1333,7 @@ npm run build --prefix frontend</div>
             <li>PIN authority stays on the board; no PIN in relay state or UI</li>
             <li>Duration clamped on both sides; every command has id, TTL, ack, dedupe</li>
             <li>Offline, replay, lockout, expiry and emergency paths fail safe</li>
+            <li>Lid LDR, MPU6050 tamper, siren and status LEDs verified on the bench</li>
             <li>No Python runtime, source or package in the repository</li>
           </ul>
         </div>
@@ -1349,6 +1350,8 @@ npm run build --prefix frontend</div>
             <li><b>Bench:</b> run the open/re-latch cycle 10× and count failures before any demo.</li>
             <li><b>Decision:</b> clamp minimum vs. this lock’s 500 ms rating — change the plan if it changes.</li>
             <li><b>Driver:</b> NPN or Schottky + pull-up so the ESP32 never sources into a 5 V input.</li>
+            <li><b>Sensors:</b> calibrate the LDR in the closed box (400 is a finger
+              placeholder) and run the face LED through the real PIN flow.</li>
           </ol>
         </div>
       </div>
