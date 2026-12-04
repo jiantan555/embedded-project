@@ -233,8 +233,9 @@ one PIN and one Telegram message.
 
 ### 8.7 Physical keypad + camera
 
-The courier flow can also run on the box's own 5×4 keypad, with the camera page
-open on a laptop or phone:
+The courier flow runs on the box's own 5×4 keypad. The camera page only
+publishes the face verdict — it has no PIN field — and can be open on a laptop
+or phone:
 
 | Step | Where |
 |---|---|

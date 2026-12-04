@@ -237,7 +237,7 @@ black tube aimed at the lid gap.
 
 **Face LED.** GPIO41 → LED → GND, active-high; a bare LED needs 220 Ω (~6 mA).
 Only the boot blink was exercised — the steady "base" and three-flash
-"success" states still need the camera/PIN flow.
+"success" states still need the camera + keypad flow.
 
 ## 7. Risks / open
 

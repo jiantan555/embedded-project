@@ -33,13 +33,16 @@ lock state และ firmware ไปยัง Node relay
 
 ## 3. Unlock flow
 
-1. เปิดหน้า `/camera` บนโทรศัพท์ (ต้องเป็น HTTPS หรือ localhost)
-2. MediaPipe ตรวจใบหน้าในเบราว์เซอร์ แล้วใส่ PIN บนแป้นของหน้านั้น
-3. หน้าเว็บส่ง `{ pin, face_present }` แบบ JSON ไปที่ relay — ไม่ได้อัปโหลดภาพไปกับคำขอ
-   (ภาพ snapshot ยังอัปโหลดแยกทุก ~2 วินาทีเพื่อให้ dashboard ดูได้)
-4. relay ขอ `verify_pin` จากบอร์ด
-5. ส่ง `unlock` (2000 ms) และรอ ack
-6. dashboard/event แสดงผลสำเร็จหลังบอร์ดตอบกลับเท่านั้น
+1. เปิดหน้า `/camera` บนโทรศัพท์ (ต้องเป็น HTTPS หรือ localhost) แล้วให้ MediaPipe เห็นใบหน้า
+   หน้านี้ไม่มีช่องกรอก PIN — ทำหน้าที่ส่งผล `{ face_present }` ไปที่ relay ทุก ~3 วินาทีเท่านั้น
+2. พิมพ์ PIN 6 หลักที่แป้นของตู้
+3. บอร์ดถาม relay ว่า verdict ใบหน้ายังสดอยู่ไหม (`GET /api/v1/box/{id}/face`);
+   ถ้าไม่สด บอร์ดไม่ใช้ PIN และไม่ปลดล็อก
+4. บอร์ดตรวจ PIN ใน NVS เอง แล้วปลดล็อก (clamp 1000–8000 ms) และ ack
+5. dashboard/event แสดงผลสำเร็จหลังบอร์ดตอบกลับเท่านั้น
+
+PIN ไม่เคยผ่านเบราว์เซอร์หรือ relay ในเส้นทางนี้; ภาพ snapshot ยังอัปโหลดแยกทุก ~2 วินาที
+เพื่อให้ dashboard ดูได้
 
 ## 4. Wrong PIN / lockout
 

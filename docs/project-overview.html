@@ -209,8 +209,8 @@
     <div class="g3" style="margin-top:5mm">
       <div class="card tint">
         <h3>Courier</h3>
-        <p class="small">Opens the phone page, the camera confirms a face, then they type the
-          6-digit PIN they got on Telegram.</p>
+        <p class="small">Opens the phone page so the camera can confirm a face, then types the
+          6-digit PIN they got on Telegram on the box's own keypad.</p>
         <p class="tiny muted">No app, no account, no key handover.</p>
       </div>
       <div class="card tint">
@@ -233,7 +233,7 @@
         <div class="vsteps" style="margin-top:2mm">
           <div class="vstep"><span class="num">1</span><span class="tx"><b>Owner taps “issue PIN”</b>in the console</span></div>
           <div class="vstep"><span class="num">2</span><span class="tx"><b>Board generates it, sends it once</b>through the relay to Telegram; only a PBKDF2 hash stays behind</span></div>
-          <div class="vstep"><span class="num">3</span><span class="tx"><b>Courier faces the camera, types it</b>the browser says “face present”</span></div>
+          <div class="vstep"><span class="num">3</span><span class="tx"><b>Courier faces the camera, types it on the box keypad</b>the browser only says “face present”</span></div>
           <div class="vstep"><span class="num">4</span><span class="tx"><b>Board verifies, the lock opens</b>for a 2 s window; the ack proves it happened</span></div>
         </div>
       </div>
@@ -279,7 +279,7 @@
         <div class="node violet">
           <div class="cap">Courier phone</div>
           <div class="nm">/camera page</div>
-          <div class="sub">MediaPipe face detector in the browser + PIN keypad</div>
+          <div class="sub">MediaPipe face verdict — PIN is typed on the box keypad</div>
         </div>
         <div class="arrow"><span class="lb">JSON</span><span class="ln"></span></div>
         <div class="node blue">
@@ -500,9 +500,9 @@
 
     <div class="note" style="margin-top:4mm"><span class="mark">!</span>
       <span>Transit is allowed, persistence is not: <code>POST /pin-notification</code> uses the PIN only to
-      build one Telegram message, and <code>POST /api/v1/unlock-request</code> enqueues
+      build one Telegram message, and the legacy <code>POST /api/v1/unlock-request</code> enqueues
       <span class="mono">verify_pin</span> with <span class="mono">volatile: true</span>. Neither value reaches
-      the database, an event, a log, an ack, or the dashboard.</span></div>
+      the database, an event, a log, an ack, or the dashboard. The keypad path sends no PIN at all.</span></div>
 
     <div class="g3" style="margin-top:4.5mm">
       <div class="card tint">
@@ -604,8 +604,9 @@
     <div class="g2" style="margin-top:4mm">
       <div class="stack">
         <div class="vstep"><span class="num">1</span><span class="tx"><b>An actor asks for something</b>
-          Admin route (issue PIN, unlock, status) or the courier’s <span class="mono">unlock-request</span>
-          creates <span class="mono">{ id: "c_…", type, payload, ts }</span>.</span></div>
+          An admin route (issue PIN, status, emergency) creates
+          <span class="mono">{ id: "c_…", type, payload, ts }</span>. The keypad path skips the queue:
+          the board reads the face verdict and unlocks locally.</span></div>
         <div class="vstep"><span class="num">2</span><span class="tx"><b>The queue holds it for at most 60 s</b>
           Fresh entries are handed straight to a waiting poll; otherwise a waiter is parked.</span></div>
         <div class="vstep"><span class="num">3</span><span class="tx"><b>Board long-polls and receives it</b>
@@ -738,17 +739,20 @@ compare : constant-time XOR fold</div>
           A cloudflared tunnel is required — browsers refuse camera access on plain LAN HTTP.</span></div>
         <div class="vstep"><span class="num">2</span><span class="tx"><b>MediaPipe scans every frame</b>
           On each change the page posts <span class="mono">{ face_present }</span> and re-heartbeats every 3 s.</span></div>
-        <div class="vstep"><span class="num">3</span><span class="tx"><b>Six digits are typed</b>
-          The page refuses to submit if the detector is not ready or no face is present — before any network call.</span></div>
-        <div class="vstep"><span class="num">4</span><span class="tx"><b>Relay checks preconditions</b>
-          Box online, PIN shape <span class="mono">/^\d{6}$/</span>, <span class="mono">face_present === true</span>.
-          Otherwise <span class="mono">NO_FACE</span> or <span class="mono">BAD_REQUEST</span>.</span></div>
-        <div class="vstep"><span class="num">5</span><span class="tx"><b>verify_pin goes to the board</b>
-          Locally hashed and compared. Lockout and expiry are evaluated there, not in the browser.</span></div>
-        <div class="vstep"><span class="num">6</span><span class="tx"><b>unlock follows only on pin_ok</b>
-          2000 ms requested; the board clamps and drives the relay, then acks the real duration.</span></div>
+        <div class="vstep"><span class="num">3</span><span class="tx"><b>Six digits go in on the box keypad</b>
+          The page has no PIN field, so the PIN never touches the browser or the relay. The board owns
+          both the secret and the entry.</span></div>
+        <div class="vstep"><span class="num">4</span><span class="tx"><b>The board asks for the face verdict</b>
+          <span class="mono">GET /api/v1/box/{id}/face</span> returns a boolean and an age. A missing or
+          stale verdict refuses the attempt <i>before</i> the PIN is used.</span></div>
+        <div class="vstep"><span class="num">5</span><span class="tx"><b>Verification is local</b>
+          PBKDF2 compare against NVS; lockout and expiry are evaluated on the board. No PIN crosses
+          the network.</span></div>
+        <div class="vstep"><span class="num">6</span><span class="tx"><b>Only pin_ok drives the relay</b>
+          1000–8000 ms clamp on the board; the board acks the real duration and the relay writes the
+          event.</span></div>
         <div class="vstep"><span class="num">7</span><span class="tx"><b>Success is reported last</b>
-          <span class="mono">{ success:true, box_acked:true }</span> and an <span class="mono">unlock_success</span> event.
+          The board acks; the relay writes <span class="mono">unlock_success</span> from that ack.
           A wrong PIN writes <span class="mono">pin_invalid</span>; a lockout writes its own event.</span></div>
       </div>
 
@@ -757,12 +761,12 @@ compare : constant-time XOR fold</div>
           <h3>Fail-closed table</h3>
           <table style="margin-top:1.5mm">
             <tbody>
-              <tr><td class="k">no face</td><td>no request sent → <span class="mono">NO_FACE</span></td></tr>
-              <tr><td class="k">camera blocked</td><td>submit disabled, box stays shut</td></tr>
+              <tr><td class="k">no face</td><td>board refuses before the PIN is used</td></tr>
+              <tr><td class="k">camera blocked</td><td>no verdict → board refuses</td></tr>
               <tr><td class="k">stale verdict</td><td>relay reports <span class="mono">fresh:false</span>, board refuses</td></tr>
-              <tr><td class="k">wrong PIN ×3</td><td>board lockout, <span class="mono">LOCKED_OUT</span></td></tr>
-              <tr><td class="k">box offline</td><td><span class="mono">BOX_OFFLINE</span>, no queueing</td></tr>
-              <tr><td class="k">no ack</td><td><span class="mono">ACK_TIMEOUT</span>, never “unlocked”</td></tr>
+              <tr><td class="k">wrong PIN ×3</td><td>board lockout, no unlock</td></tr>
+              <tr><td class="k">relay offline</td><td>no fresh verdict → box stays shut</td></tr>
+              <tr><td class="k">unknown state</td><td>no ack or verdict → box stays shut</td></tr>
               <tr><td class="k">face-only check</td><td>not sufficient — PIN is still required</td></tr>
             </tbody>
           </table>
@@ -842,13 +846,10 @@ compare : constant-time XOR fold</div>
 
 <span class="cm">// GET /api/v1/box/device01/face  (device token)</span>
 { "face_present": true, "age_s": 2,
-  "fresh": true, "window_s": 10 }
-
-<span class="cm">// POST /api/v1/unlock-request</span>
-{ "pin": "482913", "face_present": true }</div>
-        <p class="tiny muted" style="margin:2.5mm 0 0">The image is <b>not</b> part of the unlock request —
-          the demo script calls that out explicitly. Detection and decision are separate concerns on
-          purpose: a JPEG cannot be replayed into an unlock.</p>
+  "fresh": true, "window_s": 10 }</div>
+        <p class="tiny muted" style="margin:2.5mm 0 0">The image is <b>not</b> part of the verdict —
+          a JPEG cannot be replayed into an unlock. The PIN is never here either: it is typed on the
+          board keypad and verified on the board.</p>
       </div>
     </div>
 
@@ -965,7 +966,7 @@ compare : constant-time XOR fold</div>
               <td>Login exchanges <span class="mono">ADMIN_TOKEN</span> for a 32-byte session and 24-byte CSRF secret, 12 h max-age. Non-GET requires <span class="mono">X-CSRF-Token</span>.</td></tr>
           <tr><td class="k">/api/v1/unlock-request</td>
               <td>PIN + fresh face verdict</td>
-              <td>Refuses offline, non-6-digit PIN, or <span class="mono">face_present !== true</span> before touching the board.</td></tr>
+              <td>Legacy phone path (static terminal). The board keypad does not use it — it asks only for the face verdict and verifies the PIN locally.</td></tr>
           <tr><td class="k">/api/v1/face-result<br>/camera/frame</td>
               <td>Open by design</td>
               <td>Accepts only a boolean or a validated image MIME, bounded body; a verdict expires in 10 s and an image in 15 s.</td></tr>

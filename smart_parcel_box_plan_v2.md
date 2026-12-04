@@ -26,7 +26,7 @@ No second backend runtime and no MQTT.
 - The Node API Hub queues commands, authenticates devices, receives ack/telemetry, and exposes owner APIs.
 - The API Hub does not require the adapter to be an ESP32 or know its internal protocol.
 - Next.js renders the owner/admin dashboard and proxies `/relay-api` to Node.
-- Face-presence detection runs in the mobile camera webpage with MediaPipe; the webpage sends the boolean result and short-lived camera snapshots to the relay. The relay keeps only the latest snapshot in memory for the authenticated Dashboard, and firmware never handles image bytes.
+- Face-presence detection runs in the mobile camera webpage with MediaPipe; the webpage sends the boolean result and short-lived camera snapshots to the relay. The relay keeps only the latest snapshot in memory for the authenticated Dashboard, and firmware never handles image bytes. The PIN itself is typed on the board keypad; the camera page has no PIN input, so the PIN never passes through the browser.
 
 ## 4. Security invariants
 

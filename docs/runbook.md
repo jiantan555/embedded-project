@@ -127,6 +127,9 @@ cloudflared tunnel --url http://localhost:8011
 เปิด `<tunnel-url>/camera` บนโทรศัพท์ ไม่ใช้ LAN HTTP เพราะ browser จะไม่อนุญาตกล้อง
 หน้าเว็บเรียก relay ผ่าน `/relay-api` (rewrite ไปที่พอร์ต 8012) จึงไม่ต้องเปิด tunnel ที่ 8012
 
+หน้านี้เป็นเพียงตัวส่งผล "พบใบหน้า/ไม่พบใบหน้า" — ไม่มีแป้น PIN. ให้พิมพ์ PIN ที่แป้นของตู้
+แล้วบอร์ดจะถาม verdict จาก relay เองก่อนใช้ PIN
+
 ## 9. Checklist การสาธิต
 
 - [ ] Node API Hub ทำงานที่ port 8012
@@ -236,5 +239,7 @@ the command result should contain `telegram_ok: true`.
 For the real ESP32, stop the fake board before connecting the real device. Do
 not run two adapters for `device01` at the same time.
 
-The camera page is `http://localhost:8011/camera`. Phone camera access normally
+The camera page is `http://localhost:8011/camera`. It only publishes the face
+verdict; there is no PIN field. Type the PIN on the box keypad — the board asks
+the relay for a fresh verdict before it uses the PIN. Phone camera access normally
 requires HTTPS; use the cloudflared tunnel described in section 8.
