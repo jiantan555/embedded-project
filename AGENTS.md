@@ -6,7 +6,13 @@ Instructions for coding agents working on the Smart Parcel Box repository.
 
 1. `smart_parcel_box_plan_v2.md` is the behavioral source of truth.
 2. `docs/runbook.md` and `docs/demo-script.md` define the accepted run flow.
-3. The active application stack is Node.js + Next.js. Python is not part of the repository.
+3. `docs/project-overview.html` is the printable 17-page system walkthrough
+   (A4 landscape). It is the fastest complete explanation of the system for a
+   new agent or reviewer: architecture, authority split, command and PIN
+   lifecycles, auth boundaries, persistence, hardware and open issues.
+   It is documentation, not a one-off deck — keep it accurate in the same
+   change whenever behavior, ports, endpoints, file layout or invariants move.
+4. The active application stack is Node.js + Next.js. Python is not part of the repository.
 
 ## Project snapshot
 
@@ -19,8 +25,10 @@ browser terminal layer.
 ## Non-negotiable invariants
 
 1. The board owns the PIN. The relay must never generate, store, or return a PIN.
-2. The PIN leaves the board exactly once, in the Telegram message to the owner.
-3. The relay may see a candidate PIN only in transit during verification; never persist or log it.
+2. The PIN leaves the board exactly once, in an authenticated `pin-notification`
+   request; the relay forwards it to Telegram immediately and keeps no copy.
+3. The relay may see a PIN only in transit (`pin-notification` or `verify_pin`);
+   never persist, log, return, display, or acknowledge it.
 4. Fail closed. Vision, network, timeout, or unknown-state failures never unlock.
 5. Clamp unlock duration to `[1000, 8000]` ms on both relay and board.
 6. Firmware remains non-blocking around actuation: no long delays or unbounded loops.
@@ -41,7 +49,7 @@ frontend/     Next.js owner/admin dashboard and proxy configuration
 firmware/     PlatformIO ESP32 security core
 web/          Static courier terminal assets served optionally by the board
 scripts/      Node.js fake board and firmware asset generator
-docs/         Runbook, demo script, tunnel configuration
+docs/         Runbook, demo script, tunnel configuration, printable system deck
 ```
 
 ## Commands
@@ -65,7 +73,12 @@ npm run lint --prefix frontend
 npm run build --prefix frontend
 
 # Fake board
-node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8001 --device-token "$DEVICE_TOKEN" --show-pin
+node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 --device-token "$DEVICE_TOKEN" --show-pin
+
+# Printable system deck (17 A4 landscape pages) — verify it still renders and
+# stays 17 pages when behavior, ports or endpoints change
+google-chrome --headless=new --print-to-pdf=/tmp/overview.pdf docs/project-overview.html
+pdfinfo /tmp/overview.pdf | grep Pages
 
 # Firmware
 node scripts/build_web_assets.mjs

@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parcel Box — how the whole system works</title>
+<style>
+  :root{
+    --ink:#11151a; --body:#2c333d; --muted:#626c7a; --faint:#8b95a3;
+    --line:#dfe3e9; --paper:#ffffff; --page:#f1f2f4;
+    --teal:#0f766e; --teal-soft:#e6f4f1;
+    --blue:#1d4ed8; --blue-soft:#eaefff;
+    --amber:#a15c07; --amber-soft:#fdf3e2;
+    --red:#b42318; --red-soft:#fdecea;
+    --green:#15803d; --green-soft:#e9f7ee;
+    --violet:#6d28d9; --violet-soft:#f1ebfe;
+    --mono:"IBM Plex Mono","DejaVu Sans Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{
+    margin:0;background:var(--page);color:var(--body);
+    font-family:"IBM Plex Sans","IBM Plex Sans Thai","Noto Sans Thai",system-ui,sans-serif;
+    font-size:11.3pt;line-height:1.44;
+  }
+  .deck{display:flex;flex-direction:column;align-items:center;gap:10mm;padding:10mm 0}
+
+  /* ---------- slide frame ---------- */
+  .s{
+    position:relative;width:297mm;height:210mm;overflow:hidden;
+    background:var(--paper);padding:12mm 14mm 11mm;
+    display:flex;flex-direction:column;
+    box-shadow:0 2px 10px rgba(15,23,42,.14);
+  }
+  .top{display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:1px solid var(--line);padding-bottom:2.2mm;margin-bottom:5mm;flex:0 0 auto}
+  .top .sec{font-size:8pt;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .top .no{font-family:var(--mono);font-size:8.5pt;color:var(--faint)}
+  .body{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  .foot{flex:0 0 auto;display:flex;justify-content:space-between;gap:6mm;
+    border-top:1px solid var(--line);padding-top:2mm;margin-top:4mm;
+    font-size:7.5pt;color:var(--faint)}
+  .foot .mono{font-family:var(--mono);font-size:7.2pt}
+
+  /* ---------- type ---------- */
+  h1{font-size:30pt;line-height:1.06;margin:0 0 4mm;color:var(--ink);letter-spacing:-.018em;font-weight:700}
+  h1.big{font-size:40pt;letter-spacing:-.03em}
+  h2{font-size:20pt;line-height:1.15;margin:0 0 2.5mm;color:var(--ink);letter-spacing:-.012em;font-weight:650}
+  h3{font-size:11.5pt;margin:0 0 1.5mm;color:var(--ink);font-weight:650;letter-spacing:-.005em}
+  p{margin:0 0 2.5mm}
+  .eyebrow{font-size:8pt;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:650;margin:0 0 2mm}
+  .lede{font-size:12.5pt;color:var(--muted);max-width:215mm;line-height:1.4}
+  .muted{color:var(--muted)}
+  .small{font-size:9pt}
+  .tiny{font-size:8.2pt;line-height:1.35}
+  .mono{font-family:var(--mono);font-size:.92em}
+  code{font-family:var(--mono);font-size:8.6pt;background:#f3f4f6;border:1px solid #e6e8ec;
+    padding:.3mm 1.2mm;border-radius:1.2mm;white-space:nowrap;color:#1f2937}
+  b,strong{color:var(--ink);font-weight:650}
+  ul,ol{margin:0;padding-left:4.2mm}
+  li{margin:0 0 1.6mm}
+  li::marker{color:var(--faint)}
+
+  /* ---------- layout helpers ---------- */
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm}
+  .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}
+  .g23{display:grid;grid-template-columns:1.25fr 1fr;gap:6mm}
+  .stack{display:flex;flex-direction:column;gap:3mm}
+  .row{display:flex;gap:3mm;align-items:flex-start}
+  .fill{flex:1 1 auto;min-height:0}
+  .center{display:flex;align-items:center;justify-content:center}
+
+  /* ---------- components ---------- */
+  .card{border:1px solid var(--line);border-radius:2.4mm;padding:3.8mm 4.2mm;background:#fff}
+  .card.tint{background:#fafaf9}
+  .card.teal{border-color:#bfded8;background:var(--teal-soft)}
+  .card.blue{border-color:#c9d4fb;background:var(--blue-soft)}
+  .card.amber{border-color:#ead8b6;background:var(--amber-soft)}
+  .card.red{border-color:#f2cdc8;background:var(--red-soft)}
+  .card.green{border-color:#c6e5d1;background:var(--green-soft)}
+  .card.violet{border-color:#dccdfa;background:var(--violet-soft)}
+  .card h3{display:flex;align-items:center;gap:2mm}
+  .card p:last-child,.card ul:last-child{margin-bottom:0}
+  .num{display:inline-flex;align-items:center;justify-content:center;
+    width:5.4mm;height:5.4mm;border-radius:50%;background:var(--ink);color:#fff;
+    font-size:8pt;font-weight:650;flex:0 0 auto;font-family:var(--mono)}
+  .pill{display:inline-block;font-size:7.4pt;font-weight:650;letter-spacing:.03em;
+    padding:.7mm 2mm;border-radius:9mm;border:1px solid var(--line);background:#fff;color:var(--muted)}
+  .pill.teal{background:var(--teal-soft);border-color:#bfded8;color:#0b5f58}
+  .pill.blue{background:var(--blue-soft);border-color:#c9d4fb;color:#1e40af}
+  .pill.amber{background:var(--amber-soft);border-color:#ead8b6;color:#8a4d05}
+  .pill.red{background:var(--red-soft);border-color:#f2cdc8;color:#9a1c13}
+  .pill.green{background:var(--green-soft);border-color:#c6e5d1;color:#146c33}
+
+  table{width:100%;border-collapse:collapse;font-size:9pt}
+  th,td{text-align:left;padding:1.9mm 2.4mm;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:7.4pt;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);font-weight:650;
+    border-bottom:1px solid #cfd5de}
+  tr:last-child td{border-bottom:0}
+  td.k{font-family:var(--mono);font-size:8.2pt;color:var(--ink);white-space:nowrap}
+  td.c{text-align:center}
+  .tbl{border:1px solid var(--line);border-radius:2.4mm;overflow:hidden}
+  .tbl table{font-size:8.7pt}
+  .tbl th,.tbl td{padding:1.7mm 2.6mm}
+
+  /* ---------- diagram ---------- */
+  .flow{display:flex;align-items:stretch;gap:0}
+  .node{flex:1 1 0;border:1px solid var(--line);border-radius:2.2mm;background:#fff;padding:3.4mm 3.4mm;min-width:0}
+  .node .cap{font-size:7.2pt;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:650;margin-bottom:1mm}
+  .node .nm{font-weight:650;color:var(--ink);font-size:10pt;line-height:1.2}
+  .node .sub{font-size:8.2pt;color:var(--muted);margin-top:.8mm;line-height:1.3}
+  .node.teal{background:var(--teal-soft);border-color:#bfded8}
+  .node.blue{background:var(--blue-soft);border-color:#c9d4fb}
+  .node.violet{background:var(--violet-soft);border-color:#dccdfa}
+  .node.amber{background:var(--amber-soft);border-color:#ead8b6}
+  .node.green{background:var(--green-soft);border-color:#c6e5d1}
+  .arrow{flex:0 0 15mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8mm}
+  .arrow .ln{width:100%;height:0;border-top:1.4px solid #9aa4b2;position:relative}
+  .arrow .ln::after{content:"";position:absolute;right:-1px;top:-1.9mm;
+    border-left:3.2mm solid #9aa4b2;border-top:1.7mm solid transparent;border-bottom:1.7mm solid transparent}
+  .arrow .lb{font-size:6.7pt;color:var(--faint);text-align:center;line-height:1.1;white-space:nowrap;letter-spacing:.02em}
+  .band{border:1px dashed #c9d0da;border-radius:2.6mm;padding:3mm;background:#fcfcfb}
+  .band .bt{font-size:7.4pt;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:650;margin:0 0 2mm}
+
+  /* ---------- steps ---------- */
+  .steps{display:grid;grid-template-columns:1fr 1fr;gap:2.6mm 6mm}
+  .step{display:flex;gap:2.6mm;align-items:flex-start}
+  .step .tx{font-size:9.1pt;line-height:1.35}
+  .step .tx b{display:block}
+  .vsteps{display:flex;flex-direction:column;gap:2.2mm}
+  .vstep{display:flex;gap:2.6mm;align-items:flex-start}
+  .vstep .tx{font-size:9.2pt;line-height:1.33}
+  .vstep .tx b{display:block}
+
+  .rule{font-family:var(--mono);font-size:8.4pt;color:var(--ink);background:#f7f8f9;
+    border-left:2.4px solid var(--teal);padding:2mm 3mm;border-radius:0 1.6mm 1.6mm 0}
+
+  .title-slide{justify-content:center}
+  .title-slide .kicker{font-size:8.5pt;letter-spacing:.24em;text-transform:uppercase;color:var(--teal);font-weight:650;margin-bottom:5mm}
+  .title-slide .sub{font-size:13pt;color:var(--muted);max-width:190mm;line-height:1.45;margin-bottom:9mm}
+  .factrow{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;margin-top:2mm}
+  .fact{border-top:2px solid var(--ink);padding-top:2.4mm}
+  .fact .l{font-size:7.4pt;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:650}
+  .fact .v{font-size:10.2pt;color:var(--ink);font-weight:600;margin-top:.8mm;line-height:1.25}
+
+  .stat{display:flex;flex-direction:column;gap:.6mm}
+  .stat .n{font-family:var(--mono);font-size:17pt;color:var(--ink);font-weight:600;line-height:1}
+  .stat .l{font-size:7.6pt;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+
+  .note{display:flex;gap:2.4mm;font-size:8.6pt;line-height:1.38;color:var(--muted)}
+  .note .mark{flex:0 0 auto;font-family:var(--mono);font-weight:700;color:var(--amber);font-size:9pt}
+
+  .codeblk{font-family:var(--mono);font-size:7.9pt;line-height:1.5;background:#f7f8f9;
+    border:1px solid var(--line);border-radius:2mm;padding:2.6mm 3.2mm;color:#1f2937;white-space:pre}
+  .codeblk .cm{color:#8b95a3}
+
+  .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:5mm;border-top:1.4px solid var(--ink);padding-top:2.4mm}
+  .strip .it .l{font-size:7.2pt;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:650}
+  .strip .it .v{font-size:9.4pt;color:var(--ink);font-weight:600;margin-top:.6mm;line-height:1.25}
+  .closing{display:flex;gap:2.6mm;align-items:flex-start;border-top:1px solid var(--line);padding-top:2.4mm}
+  .closing .lab{flex:0 0 auto;font-size:7.2pt;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--teal);font-weight:700;padding-top:.5mm}
+  .closing .txt{font-size:9.2pt;color:var(--muted);line-height:1.4}
+  .closing .txt b{color:var(--ink)}
+
+  @media screen{
+    .s:hover{box-shadow:0 4px 22px rgba(15,23,42,.2)}
+  }
+  @page{size:A4 landscape;margin:0}
+  @media print{
+    body{background:#fff;font-size:11pt}
+    .deck{display:block;padding:0;gap:0}
+    .s{box-shadow:none;width:297mm;height:210mm;page-break-after:always;break-after:page;margin:0}
+    .s:last-child{page-break-after:auto;break-after:auto}
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- ============================ 1 ============================ -->
+<section class="s title-slide">
+  <div class="top"><span class="sec">Smart Parcel Box · system walkthrough</span><span class="no">01 / 17</span></div>
+  <div class="body" style="justify-content:center">
+    <p class="kicker">Embedded + web systems project</p>
+    <h1 class="big">How the whole thing<br>works, end to end</h1>
+    <p class="sub">A parcel box that a courier opens with a rotating PIN plus a live face
+      check, while the owner watches state, snapshots and events from a web console.
+      The device owns the secret; the server never sees it.</p>
+    <div class="factrow">
+      <div class="fact"><div class="l">Device</div><div class="v">ESP32 / ESP32-S3<br>PlatformIO · Arduino</div></div>
+      <div class="fact"><div class="l">Hub</div><div class="v">Node 22 native HTTP<br>+ <span class="mono">node:sqlite</span></div></div>
+      <div class="fact"><div class="l">Console</div><div class="v">Next.js 15 · React 19<br>TypeScript</div></div>
+      <div class="fact"><div class="l">Transport</div><div class="v">HTTPS long-poll<br>+ ack · no MQTT</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Repository: <span class="mono">jiantan555/embedded-project</span></span><span class="mono">smart_parcel_box_plan_v2.md · AGENTS.md</span></div>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">The problem &amp; the promise</span><span class="no">02 / 17</span></div>
+  <div class="body">
+    <h2>One box, three people, one rule: never open on a guess</h2>
+    <p class="lede">The courier needs in without a key. The owner needs to know it happened.
+      The system must fail shut whenever it is unsure.</p>
+
+    <div class="g3" style="margin-top:5mm">
+      <div class="card tint">
+        <h3>Courier</h3>
+        <p class="small">Opens the phone page, the camera confirms a face, then they type the
+          6-digit PIN they got on Telegram.</p>
+        <p class="tiny muted">No app, no account, no key handover.</p>
+      </div>
+      <div class="card tint">
+        <h3>Owner</h3>
+        <p class="small">Issues and revokes PINs, clears lockouts, watches door/lock/PIN state,
+          recent snapshots and the event trail.</p>
+        <p class="tiny muted">PIN travels board → relay → Telegram, never through the web UI.</p>
+      </div>
+      <div class="card tint">
+        <h3>Box</h3>
+        <p class="small">Holds the PIN hash in NVS, verifies locally, drives the lock for a clamped
+          window, and acknowledges every command it executed.</p>
+        <p class="tiny muted">Offline, stale face verdict, or unknown state = stay locked.</p>
+      </div>
+    </div>
+
+    <div class="g2" style="margin-top:5mm">
+      <div class="card teal">
+        <h3>What a delivery looks like</h3>
+        <div class="vsteps" style="margin-top:2mm">
+          <div class="vstep"><span class="num">1</span><span class="tx"><b>Owner taps “issue PIN”</b>in the console</span></div>
+          <div class="vstep"><span class="num">2</span><span class="tx"><b>Board generates it, sends it once</b>through the relay to Telegram; only a PBKDF2 hash stays behind</span></div>
+          <div class="vstep"><span class="num">3</span><span class="tx"><b>Courier faces the camera, types it</b>the browser says “face present”</span></div>
+          <div class="vstep"><span class="num">4</span><span class="tx"><b>Board verifies, the lock opens</b>for a 2 s window; the ack proves it happened</span></div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h3>Three hard promises</h3>
+          <ul class="small" style="margin-top:1.5mm">
+            <li>The PIN leaves the board <b>exactly once</b> — a notification request the relay
+              forwards to Telegram and keeps no copy of.</li>
+            <li>It is <b>single-use</b>, short-lived, and dies after three wrong tries.</li>
+            <li>Nothing reports success until the <b>board acknowledges</b> the command.</li>
+          </ul>
+        </div>
+        <div class="card amber">
+          <h3>And when it cannot be sure</h3>
+          <p class="small" style="margin:0">No face, dead camera, stale verdict, offline box, ack timeout,
+            unsynced clock, lockout — every one of those ends in “locked”, never in “maybe”.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="strip" style="margin-top:5mm">
+      <div class="it"><div class="l">Offline after</div><div class="v">60 s without a poll</div></div>
+      <div class="it"><div class="l">Command life</div><div class="v">≤ 60 s queued, then dropped</div></div>
+      <div class="it"><div class="l">Latch request</div><div class="v">2000 ms, clamped 1–8 s</div></div>
+      <div class="it"><div class="l">Before lockout</div><div class="v">3 wrong PINs → 5 min</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Goal from <span class="mono">smart_parcel_box_plan_v2.md §1</span></span><span class="mono">docs/demo-script.md</span></div>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Architecture</span><span class="no">03 / 17</span></div>
+  <div class="body">
+    <h2>Two planes: what decides, and what moves metal</h2>
+    <p class="lede">Everything on the control plane is stateless web traffic. Only the board
+      can touch the lock, and only the board ever holds PIN material.</p>
+
+    <div class="band" style="margin-top:4mm">
+      <p class="bt">Control plane — browsers, server, cloud</p>
+      <div class="flow">
+        <div class="node violet">
+          <div class="cap">Courier phone</div>
+          <div class="nm">/camera page</div>
+          <div class="sub">MediaPipe face detector in the browser + PIN keypad</div>
+        </div>
+        <div class="arrow"><span class="lb">JSON</span><span class="ln"></span></div>
+        <div class="node blue">
+          <div class="cap">Next.js :8011</div>
+          <div class="nm">Owner console</div>
+          <div class="sub">Dashboard + <span class="mono">/relay-api</span> rewrite proxy</div>
+        </div>
+        <div class="arrow"><span class="lb">rewrite</span><span class="ln"></span></div>
+        <div class="node teal">
+          <div class="cap">Node hub :8012</div>
+          <div class="nm">Relay API</div>
+          <div class="sub">Auth · command queue · acks · events · SQLite</div>
+        </div>
+        <div class="arrow"><span class="lb">long-poll</span><span class="ln"></span></div>
+        <div class="node green">
+          <div class="cap">ESP32</div>
+          <div class="nm">Security core</div>
+          <div class="sub">PIN store · verify · lockout · actuation</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="g2" style="margin-top:4mm">
+      <div class="band" style="margin:0">
+        <p class="bt">Physical plane — board to bolt</p>
+        <div class="flow">
+          <div class="node" style="flex:1.1">
+            <div class="cap">GPIO 47</div>
+            <div class="nm">Open-drain drive</div>
+            <div class="sub">active-low relay module</div>
+          </div>
+          <div class="arrow"><span class="ln"></span></div>
+          <div class="node">
+            <div class="cap">5 V coil</div>
+            <div class="nm">XG-07E lock</div>
+            <div class="sub">bolt stroke ~0.9 s</div>
+          </div>
+          <div class="arrow"><span class="ln"></span></div>
+          <div class="node">
+            <div class="cap">Feedback</div>
+            <div class="nm">GPIO 11</div>
+            <div class="sub">bench only · closed = locked</div>
+          </div>
+        </div>
+      </div>
+      <div class="band" style="margin:0">
+        <p class="bt">PIN delivery — one transient hop, nothing kept</p>
+        <div class="flow">
+          <div class="node green">
+            <div class="cap">On issue</div>
+            <div class="nm">Board posts once</div>
+            <div class="sub">6 digits + device token, over HTTPS</div>
+          </div>
+          <div class="arrow"><span class="lb">HTTPS</span><span class="ln"></span></div>
+          <div class="node teal">
+            <div class="cap">Relay → Telegram</div>
+            <div class="nm">Forwards, then forgets</div>
+            <div class="sub">no state · no log · no ack copy; the owner gets the message</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:4mm"><span class="mark">↳</span>
+      <span>The hub is deliberately device-agnostic: any adapter that speaks
+      <code>GET /commands</code>, <code>POST /ack</code>, <code>POST /telemetry</code> and
+      <code>POST /pin-notification</code> with <code>X-Device-Token</code> can replace the ESP32 — the fake
+      board in <span class="mono">scripts/fake_box.mjs</span> proves it.</span></div>
+
+    <div class="g3" style="margin-top:4.5mm">
+      <div class="card tint">
+        <h3>Why long-poll, not MQTT</h3>
+        <p class="tiny" style="margin:0">The board needs no inbound port and no broker. A 20 s held GET
+          survives NAT, sleep cycles and cheap access points.</p>
+      </div>
+      <div class="card tint">
+        <h3>Why an ack, not a promise</h3>
+        <p class="tiny" style="margin:0">A queued command means nothing. Only the board’s reply, carrying
+          the real duration, becomes “unlocked” in the UI.</p>
+      </div>
+      <div class="card tint">
+        <h3>Why split the authority</h3>
+        <p class="tiny" style="margin:0">The hub can be replaced, redeployed or restored from SQLite without
+          ever holding something that opens the box.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">server/index.mjs · frontend/next.config.mjs · firmware/src/protocol.cpp</span></span><span class="mono">plan v2.2 §2–3</span></div>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Repository map</span><span class="no">04 / 17</span></div>
+  <div class="body">
+    <h2>Six directories, one job each</h2>
+    <p class="lede">No second backend runtime. Node serves the API, Next.js serves the console,
+      PlatformIO builds the board — everything else is assets or verification.</p>
+
+    <div class="tbl" style="margin-top:5mm">
+      <table>
+        <thead><tr><th style="width:22%">Path</th><th style="width:38%">Responsibility</th><th>Key detail</th></tr></thead>
+        <tbody>
+          <tr><td class="k">server/index.mjs</td><td>API hub: device auth, command queue, acks, telemetry, PIN→Telegram, admin routes, SQLite state</td><td>~440 lines, built-in <span class="mono">http</span>/<span class="mono">crypto</span>/<span class="mono">sqlite</span> only</td></tr>
+          <tr><td class="k">frontend/</td><td>Owner console (5 pages) + courier <span class="mono">/camera</span> page</td><td>Next.js App Router, TS, Lucide icons, <span class="mono">/relay-api</span> proxy</td></tr>
+          <tr><td class="k">firmware/</td><td>Production image, ESP32-S3 image, bench-only testbench image</td><td>PlatformIO envs: <span class="mono">esp32doit-devkit-v1</span>, <span class="mono">esp32s3</span>, <span class="mono">testbench</span></td></tr>
+          <tr><td class="k">web/</td><td>Static courier assets, optionally served by the board on :80</td><td>Compiled into <span class="mono">firmware/src/web_assets.h</span> by a script</td></tr>
+          <tr><td class="k">scripts/</td><td>Fake board, asset generator, PIN helpers, standalone camera server</td><td>Fake board mirrors the real PIN lifecycle in Node</td></tr>
+          <tr><td class="k">docs/</td><td>Runbook, demo script, bench session, lock wiring page</td><td>Behavior changes land here in the same commit</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="g3" style="margin-top:5mm">
+      <div class="card">
+        <h3>Invariant #1</h3>
+        <p class="tiny" style="margin:0">The board owns the PIN. The relay never generates, stores or returns one.</p>
+      </div>
+      <div class="card">
+        <h3>Invariant #2</h3>
+        <p class="tiny" style="margin:0">Every actuator command has an id, TTL, ack and board-side dedupe.</p>
+      </div>
+      <div class="card">
+        <h3>Invariant #3</h3>
+        <p class="tiny" style="margin:0">Firmware never handles image bytes; images live and die on the relay.</p>
+      </div>
+      <div class="card">
+        <h3>Invariant #4</h3>
+        <p class="tiny" style="margin:0">Fail closed. Vision, network, timeout or unknown state never unlocks.</p>
+      </div>
+      <div class="card">
+        <h3>Invariant #5</h3>
+        <p class="tiny" style="margin:0">Unlock duration is clamped to 1000–8000 ms on both relay and board.</p>
+      </div>
+      <div class="card">
+        <h3>Invariant #6</h3>
+        <p class="tiny" style="margin:0">Device routes need <span class="mono">X-Device-Token</span>; admin routes need a session or bearer token.</p>
+      </div>
+    </div>
+
+    <div class="closing" style="margin-top:4mm">
+      <span class="lab">Conventions</span>
+      <span class="txt">Node 20+ and ESM; built-ins before dependencies; UTC Unix seconds; stable
+        command and event ids; one process unless the queue design is deliberately changed.</span>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">AGENTS.md · README.md · firmware/platformio.ini</span></span><span class="mono">14 non-negotiable invariants</span></div>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Authority split</span><span class="no">05 / 17</span></div>
+  <div class="body">
+    <h2>Who is allowed to decide what</h2>
+    <p class="lede">The split is the security design. Each layer can only do the part it can
+      prove, and the only place the PIN is ever <em>kept</em> is the board.</p>
+
+    <div class="g4" style="margin-top:5mm">
+      <div class="card green">
+        <p class="eyebrow" style="color:var(--green)">Board</p>
+        <h3>Decides &amp; actuates</h3>
+        <ul class="tiny" style="margin-top:2mm">
+          <li>Generates the PIN</li>
+          <li>Stores hash + salt in NVS</li>
+          <li>Single-use, TTL, 3-strike lockout</li>
+          <li>Clamps duration, drives relay</li>
+          <li>Dedupes command ids</li>
+        </ul>
+      </div>
+      <div class="card teal">
+        <p class="eyebrow" style="color:var(--teal)">Relay</p>
+        <h3>Coordinates &amp; records</h3>
+        <ul class="tiny" style="margin-top:2mm">
+          <li>Authenticates device + admin</li>
+          <li>Queues with TTL, waits for ack</li>
+          <li>Allow-listed telemetry</li>
+          <li>Events, stats, audit trail</li>
+          <li>Holds face verdict + snapshot in RAM</li>
+        </ul>
+      </div>
+      <div class="card violet">
+        <p class="eyebrow" style="color:var(--violet)">Browser</p>
+        <h3>Senses, never decides</h3>
+        <ul class="tiny" style="margin-top:2mm">
+          <li>Runs MediaPipe locally</li>
+          <li>Sends a boolean + heartbeat</li>
+          <li>Types the PIN, sends it once</li>
+          <li>Fails closed on any camera error</li>
+        </ul>
+      </div>
+      <div class="card amber">
+        <p class="eyebrow" style="color:var(--amber)">Owner</p>
+        <h3>Authorises</h3>
+        <ul class="tiny" style="margin-top:2mm">
+          <li>Issues / revokes PIN</li>
+          <li>Clears lockout after review</li>
+          <li>Emergency open (off by default)</li>
+          <li>Reads the PIN on Telegram</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card tint" style="margin-top:5mm">
+      <h3>The line the hub never crosses</h3>
+      <div class="g2" style="margin-top:2mm">
+        <div>
+          <p class="small" style="margin-bottom:1.5mm"><span class="pill red">never stored</span></p>
+          <p class="tiny" style="margin:0">PIN digits · PIN hash · device token in logs · Telegram URL ·
+            image bytes in firmware · cookies in URLs</p>
+        </div>
+        <div>
+          <p class="small" style="margin-bottom:1.5mm"><span class="pill green">allowed through</span></p>
+          <p class="tiny" style="margin:0">An issued PIN in transit during <span class="mono">pin-notification</span>
+            (forwarded to Telegram, never stored) · a candidate PIN during <span class="mono">verify_pin</span>
+            (volatile command) · a boolean face verdict · allow-listed telemetry</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:4mm"><span class="mark">!</span>
+      <span>Transit is allowed, persistence is not: <code>POST /pin-notification</code> uses the PIN only to
+      build one Telegram message, and <code>POST /api/v1/unlock-request</code> enqueues
+      <span class="mono">verify_pin</span> with <span class="mono">volatile: true</span>. Neither value reaches
+      the database, an event, a log, an ack, or the dashboard.</span></div>
+
+    <div class="g3" style="margin-top:4.5mm">
+      <div class="card tint">
+        <h3>It assumes</h3>
+        <p class="tiny" style="margin:0">A trusted HTTPS tunnel for the camera page, a lock that is
+          mechanically fail-secure, and an owner who keeps the Telegram chat private.</p>
+      </div>
+      <div class="card tint">
+        <h3>It defends against</h3>
+        <p class="tiny" style="margin:0">PIN guessing and replay, stale face verdicts, forged device
+          tokens, CSRF on admin actions, and commands that outlive their moment.</p>
+      </div>
+      <div class="card tint">
+        <h3>It does not cover</h3>
+        <p class="tiny" style="margin:0">Physical attack on the box, a compromised browser, a stolen
+          unlocked phone, or a courier who shares the PIN before it expires.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">smart_parcel_box_plan_v2.md §3–4 · server/index.mjs:316–340</span></span><span class="mono">AGENTS.md invariants 1–3</span></div>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">The hub</span><span class="no">06 / 17</span></div>
+  <div class="body">
+    <h2>Inside the Node relay</h2>
+    <p class="lede">One process, one file, no framework. The interesting part is not the routing —
+      it is the waiting, the timing out, and the memory it refuses to keep.</p>
+
+    <div class="g23" style="margin-top:4mm">
+      <div class="stack">
+        <div class="card">
+          <h3>Six in-memory structures</h3>
+          <table style="margin-top:1.5mm">
+            <tbody>
+              <tr><td class="k">sessions</td><td>Admin cookie → CSRF secret</td></tr>
+              <tr><td class="k">commandQueue</td><td>Commands waiting for a poll</td></tr>
+              <tr><td class="k">commandWaiters</td><td>Open long-poll requests</td></tr>
+              <tr><td class="k">commandTypes</td><td>Command id → type, so a status ack can be merged</td></tr>
+              <tr><td class="k">pendingAcks</td><td>Admin calls blocked on a board reply</td></tr>
+              <tr><td class="k">emergencyAttempts</td><td>Per-IP rate limiter</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Live state worth watching</h3>
+          <p class="tiny" style="margin:0"><span class="mono">lastSeen</span> (60 s online window) ·
+            <span class="mono">lastStatus</span> (merged status/telemetry) ·
+            <span class="mono">faceState</span> (verdict + timestamp, 10 s freshness) ·
+            <span class="mono">cameraFrame</span> (one image, 15 s) ·
+            <span class="mono">events</span> (capped at 500)</p>
+        </div>
+        <div class="card tint">
+          <h3>Process shape</h3>
+          <p class="tiny" style="margin:0">One listener, one event loop, no worker threads. Waiters are
+            closures on the socket: a client that hangs up is dropped, and its command returns to the
+            front of the queue instead of vanishing into a dead connection.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card teal">
+          <h3>Timing contract</h3>
+          <div class="g2" style="margin-top:2mm">
+            <div class="stat"><span class="n">60<span class="small"> s</span></span><span class="l">Command TTL</span></div>
+            <div class="stat"><span class="n">60<span class="small"> s</span></span><span class="l">Online window</span></div>
+            <div class="stat"><span class="n">20<span class="small"> s</span></span><span class="l">Long-poll hold</span></div>
+            <div class="stat"><span class="n">15<span class="small"> s</span></span><span class="l">Admin ack wait</span></div>
+            <div class="stat"><span class="n">10<span class="small"> s</span></span><span class="l">Face freshness</span></div>
+            <div class="stat"><span class="n">40<span class="small"> ms</span></span><span class="l">Write debounce</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Failure vocabulary</h3>
+          <p class="tiny" style="margin-bottom:1.5mm">Domain errors are HTTP 200 with a stable code, so clients
+            branch on the reason, not on transport luck.</p>
+          <p class="tiny mono" style="margin:0;line-height:1.7">PIN_INVALID · LOCKED_OUT · NO_FACE · BOX_OFFLINE ·
+            ACK_TIMEOUT · UNLOCK_FAILED · EMERGENCY_DISABLED · RATE_LIMITED ·
+            CONFIRMATION_REQUIRED · CAMERA_IMAGE_UNAVAILABLE</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="rule" style="margin-top:4mm">When a command is undelivered, cancel it. A stale
+      <span class="mono">issue_pin</span> or <span class="mono">unlock</span> is a real action, not a no-op.</div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">server/index.mjs:26–55, 171–236</span></span><span class="mono">COMMAND_TTL_S · ONLINE_WINDOW_S · FACE_FRESH_S</span></div>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Command lifecycle</span><span class="no">07 / 17</span></div>
+  <div class="body">
+    <h2>One command, from tap to acknowledged</h2>
+    <p class="lede">The board is the only party allowed to say “done”. Everything else is a request
+      with an expiry date.</p>
+
+    <div class="g2" style="margin-top:4mm">
+      <div class="stack">
+        <div class="vstep"><span class="num">1</span><span class="tx"><b>An actor asks for something</b>
+          Admin route (issue PIN, unlock, status) or the courier’s <span class="mono">unlock-request</span>
+          creates <span class="mono">{ id: "c_…", type, payload, ts }</span>.</span></div>
+        <div class="vstep"><span class="num">2</span><span class="tx"><b>The queue holds it for at most 60 s</b>
+          Fresh entries are handed straight to a waiting poll; otherwise a waiter is parked.</span></div>
+        <div class="vstep"><span class="num">3</span><span class="tx"><b>Board long-polls and receives it</b>
+          <span class="mono">GET /commands?wait=20</span> returns <span class="mono">{ server_time, command }</span>.
+          If the socket dies mid-wait, the command goes back to the front of the queue.</span></div>
+        <div class="vstep"><span class="num">4</span><span class="tx"><b>The board dedupes, then acts</b>
+          An 8-slot ring of recent ids swallows redelivery and acks it as <span class="mono">duplicate:true</span>.</span></div>
+        <div class="vstep"><span class="num">5</span><span class="tx"><b>It acks with a result</b>
+          <span class="mono">POST /ack { command_id, status, result }</span>. Ack retries back off
+          200 ms → 400 → 800 → 1.6 s, five attempts, then give up and return to polling.</span></div>
+        <div class="vstep"><span class="num">6</span><span class="tx"><b>The caller learns the truth</b>
+          A matching <span class="mono">pendingAcks</span> entry resolves the blocked admin request and
+          the event is written — successful unlock only after this point.</span></div>
+      </div>
+
+      <div class="stack">
+        <div class="card amber">
+          <h3>Two different failures, deliberately</h3>
+          <p class="small" style="margin-bottom:1.5mm"><span class="mono">BOX_OFFLINE</span> — never delivered. The command
+            is cancelled, so it cannot fire later.</p>
+          <p class="small" style="margin:0"><span class="mono">ACK_TIMEOUT</span> — delivered, no answer. The board may
+            still actuate, so the UI must not claim it failed quietly.</p>
+        </div>
+        <div class="card">
+          <h3>What a command carries</h3>
+          <table style="margin-top:1.5mm">
+            <tbody>
+              <tr><td class="k">issue_pin</td><td><span class="mono">ttl_min</span> → issued/expiry only</td></tr>
+              <tr><td class="k">verify_pin</td><td><span class="mono">pin, request_id</span> → pin_ok, attempts_left</td></tr>
+              <tr><td class="k">unlock</td><td><span class="mono">duration_ms</span> → actuated, duration_ms</td></tr>
+              <tr><td class="k">emergency_unlock</td><td>same actuation path, audited</td></tr>
+              <tr><td class="k">revoke_pin</td><td>hash cleared from NVS</td></tr>
+              <tr><td class="k">clear_lockout</td><td>fail counter reset</td></tr>
+              <tr><td class="k">status</td><td>PIN/lockout/time/uptime/RSSI snapshot</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note"><span class="mark">↳</span><span>Delivery is one message per poll. No streaming,
+          no broker, no persistent socket to maintain.</span></div>
+      </div>
+    </div>
+
+    <div class="strip" style="margin-top:5mm">
+      <div class="it"><div class="l">Duplicates</div><div class="v">8-slot id ring on the board</div></div>
+      <div class="it"><div class="l">Redelivery</div><div class="v">socket close re-queues, never drops</div></div>
+      <div class="it"><div class="l">Give-up</div><div class="v">5 ack attempts, then back to polling</div></div>
+      <div class="it"><div class="l">Post-restart</div><div class="v">volatile commands are gone</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">server/index.mjs:171–236 · firmware/src/protocol.cpp:145–349</span></span><span class="mono">plan v2.2 §6</span></div>
+</section>
+
+<!-- ============================ 8 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">PIN lifecycle</span><span class="no">08 / 17</span></div>
+  <div class="body">
+    <h2>Six digits that exist for one delivery</h2>
+    <p class="lede">Generated on the board with hardware entropy, stored as a salted PBKDF2 hash,
+      consumed by the first successful verify.</p>
+
+    <div class="g23" style="margin-top:4mm">
+      <div class="card">
+        <h3>States and transitions</h3>
+        <div class="vsteps" style="margin-top:2.5mm">
+          <div class="vstep"><span class="pill">none</span><span class="tx"><b>issue_pin { ttl_min }</b>
+            TTL clamped 1–1440 min (default 120). New salt, new hash, old PIN overwritten.</span></div>
+          <div class="vstep"><span class="pill teal">active</span><span class="tx"><b>verify_pin { pin }</b>
+            Match → single-use flag set. Miss → counter, 3 strikes → 5-minute lockout.</span></div>
+          <div class="vstep"><span class="pill amber">used / expired</span><span class="tx"><b>Terminal until the next issue</b>
+            Replay of the same digits returns <span class="mono">pin_ok:false</span>.</span></div>
+          <div class="vstep"><span class="pill red">locked out</span><span class="tx"><b>3 failures in a row</b>
+            Verify refuses for 5 minutes even if the digits are right; <span class="mono">clear_lockout</span>
+            lifts it after a human review.</span></div>
+          <div class="vstep"><span class="pill red">revoked</span><span class="tx"><b>revoke_pin</b>
+            Hash and salt removed from NVS immediately.</span></div>
+        </div>
+        <p class="tiny muted" style="margin:3mm 0 0">Lockout and the fail counter survive reboot — they are NVS fields,
+          not RAM flags. The board also refuses to pretend: if SNTP never synced, expiry is reported as
+          unavailable while single-use still holds.</p>
+        <p class="tiny" style="margin:3mm 0 0"><span class="pill">NVS namespace “smartbox”</span>
+          <span class="mono" style="margin-left:1.5mm">pin_hash · pin_salt · pin_created · pin_expires ·
+          pin_used · fail_count · lockout_until</span></p>
+      </div>
+
+      <div class="stack">
+        <div class="card teal">
+          <h3>How the hash is built</h3>
+          <div class="codeblk" style="margin-top:2mm"><span class="cm">// pin_store.cpp</span>
+PBKDF2-HMAC-SHA256
+  pin     : 6 ASCII digits
+  salt    : 16 B from esp_fill_random
+  iters   : 10 000
+  output  : 32 B
+compare : constant-time XOR fold</div>
+          <p class="tiny muted" style="margin:2mm 0 0">Digits come from <span class="mono">esp_random()</span> with
+            rejection sampling (reject ≥ 4 294 000 000) so there is no modulo bias.</p>
+        </div>
+        <div class="card">
+          <h3>What leaves the board</h3>
+          <p class="small" style="margin:0">One notification request per issue, to the relay:</p>
+          <div class="codeblk" style="margin-top:1.5mm"><span class="cm">// POST /api/v1/box/{id}/pin-notification</span>
+{ "pin": "482913", "ttl_min": 120 }   <span class="cm">// + expires_at</span></div>
+          <p class="tiny" style="margin:2mm 0 0">The relay sends the message and answers only
+            <span class="mono">{ ok, telegram_ok }</span>; the ack carries <span class="mono">expires_at</span>
+            and <span class="mono">telegram_ok</span>. The plaintext is zeroed afterwards.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="g3" style="margin-top:3mm">
+      <div class="card tint"><h3>3 attempts</h3><p class="tiny" style="margin:0">then a 5-minute lockout; the counter resets on a hit.</p></div>
+      <div class="card tint"><h3>1 use</h3><p class="tiny" style="margin:0">a correct PIN is burned even if the unlock ack is lost.</p></div>
+      <div class="card tint"><h3>0 copies</h3><p class="tiny" style="margin:0">no PIN in relay SQLite, events, acks, logs or dashboard.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/pin_store.cpp · firmware/include/config.h</span></span><span class="mono">plan v2.2 §4</span></div>
+</section>
+
+<!-- ============================ 9 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Delivery unlock</span><span class="no">09 / 17</span></div>
+  <div class="body">
+    <h2>The courier flow, hop by hop</h2>
+    <p class="lede">Face first, PIN second. The browser may only assert presence; the board makes the
+      access decision; the relay merely relays.</p>
+
+    <div class="g2" style="margin-top:4mm">
+      <div class="stack">
+        <div class="vstep"><span class="num">1</span><span class="tx"><b>Phone opens /camera over HTTPS</b>
+          A cloudflared tunnel is required — browsers refuse camera access on plain LAN HTTP.</span></div>
+        <div class="vstep"><span class="num">2</span><span class="tx"><b>MediaPipe scans every frame</b>
+          On each change the page posts <span class="mono">{ face_present }</span> and re-heartbeats every 3 s.</span></div>
+        <div class="vstep"><span class="num">3</span><span class="tx"><b>Six digits are typed</b>
+          The page refuses to submit if the detector is not ready or no face is present — before any network call.</span></div>
+        <div class="vstep"><span class="num">4</span><span class="tx"><b>Relay checks preconditions</b>
+          Box online, PIN shape <span class="mono">/^\d{6}$/</span>, <span class="mono">face_present === true</span>.
+          Otherwise <span class="mono">NO_FACE</span> or <span class="mono">BAD_REQUEST</span>.</span></div>
+        <div class="vstep"><span class="num">5</span><span class="tx"><b>verify_pin goes to the board</b>
+          Locally hashed and compared. Lockout and expiry are evaluated there, not in the browser.</span></div>
+        <div class="vstep"><span class="num">6</span><span class="tx"><b>unlock follows only on pin_ok</b>
+          2000 ms requested; the board clamps and drives the relay, then acks the real duration.</span></div>
+        <div class="vstep"><span class="num">7</span><span class="tx"><b>Success is reported last</b>
+          <span class="mono">{ success:true, box_acked:true }</span> and an <span class="mono">unlock_success</span> event.
+          A wrong PIN writes <span class="mono">pin_invalid</span>; a lockout writes its own event.</span></div>
+      </div>
+
+      <div class="stack">
+        <div class="card red">
+          <h3>Fail-closed table</h3>
+          <table style="margin-top:1.5mm">
+            <tbody>
+              <tr><td class="k">no face</td><td>no request sent → <span class="mono">NO_FACE</span></td></tr>
+              <tr><td class="k">camera blocked</td><td>submit disabled, box stays shut</td></tr>
+              <tr><td class="k">stale verdict</td><td>relay reports <span class="mono">fresh:false</span>, board refuses</td></tr>
+              <tr><td class="k">wrong PIN ×3</td><td>board lockout, <span class="mono">LOCKED_OUT</span></td></tr>
+              <tr><td class="k">box offline</td><td><span class="mono">BOX_OFFLINE</span>, no queueing</td></tr>
+              <tr><td class="k">no ack</td><td><span class="mono">ACK_TIMEOUT</span>, never “unlocked”</td></tr>
+              <tr><td class="k">face-only check</td><td>not sufficient — PIN is still required</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card blue">
+          <h3>Why this ordering matters</h3>
+          <p class="small" style="margin:0">The board path checks the face verdict <b>before</b>
+            <span class="mono">pinStore.verify()</span>. A courier who is not visible therefore cannot
+            burn the owner’s single-use PIN by accident — the failed check costs nothing.</p>
+        </div>
+        <div class="note"><span class="mark">↳</span><span>The dashboard never shows the PIN. It only shows
+          <span class="mono">pin_active / used / expired / locked_out</span> — booleans, not secrets.</span></div>
+      </div>
+    </div>
+
+    <div class="closing" style="margin-top:auto">
+      <span class="lab">Shape of the flow</span>
+      <span class="txt">Strictly serial: verdict, then verify, then unlock. A failure at any hop ends the
+        exchange on the spot — nothing partial is left queued behind it.</span>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">frontend/public/camera.js · server/index.mjs:266–340</span></span><span class="mono">docs/demo-script.md §3</span></div>
+</section>
+
+<!-- ============================ 10 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Face presence</span><span class="no">10 / 17</span></div>
+  <div class="body">
+    <h2>The camera is a sensor, not a gatekeeper</h2>
+    <p class="lede">Detection runs entirely in the browser. The relay keeps a boolean with an
+      expiry stamp and one throwaway snapshot — enough for the owner, useless to an attacker later.</p>
+
+    <div class="g3" style="margin-top:4mm">
+      <div class="card violet">
+        <h3>Detect on device</h3>
+        <p class="tiny" style="margin:0">MediaPipe <span class="mono">FaceDetector</span> with
+          <span class="mono">blaze_face_short_range</span>, GPU delegate, confidence 0.6, video mode.
+          Frames never leave the phone to be analysed.</p>
+      </div>
+      <div class="card violet">
+        <h3>Heartbeat the verdict</h3>
+        <p class="tiny" style="margin:0">Every 3 s while visible; immediately on change. On
+          <span class="mono">pagehide</span> the page beacons <span class="mono">face_present:false</span>
+          so a closed tab cannot leave a “yes” behind.</p>
+      </div>
+      <div class="card violet">
+        <h3>Expire it fast</h3>
+        <p class="tiny" style="margin:0">The relay accepts a verdict for 10 s
+          (<span class="mono">FACE_FRESH_S</span>). A backgrounded tab or locked phone simply stops
+          counting as present.</p>
+      </div>
+    </div>
+
+    <div class="g2" style="margin-top:5mm">
+      <div class="stack">
+        <div class="card">
+          <h3>Evidence, kept small</h3>
+          <p class="small">A ~640 px JPEG is uploaded every ~2 s to
+            <span class="mono">POST /api/v1/camera/frame</span> (JPEG/PNG/WebP only, ≤ 768 KB).</p>
+          <p class="small" style="margin:0">Only the <b>latest</b> frame is kept, in memory, for 15 s.
+            The dashboard polls it every 3 s and gets <span class="mono">404
+            CAMERA_IMAGE_UNAVAILABLE</span> when it is gone.</p>
+        </div>
+        <div class="card tint">
+          <h3>What the board asks for</h3>
+          <p class="tiny" style="margin:0">The physical-keypad path calls
+            <span class="mono">GET /api/v1/box/{id}/face</span> and receives
+            <span class="mono">{ face_present, age_s, fresh, window_s }</span> — a boolean and an age,
+            never a picture.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Wire format</h3>
+        <div class="codeblk" style="margin-top:2mm"><span class="cm">// POST /api/v1/face-result</span>
+{ "face_present": true }
+
+<span class="cm">// GET /api/v1/box/device01/face  (device token)</span>
+{ "face_present": true, "age_s": 2,
+  "fresh": true, "window_s": 10 }
+
+<span class="cm">// POST /api/v1/unlock-request</span>
+{ "pin": "482913", "face_present": true }</div>
+        <p class="tiny muted" style="margin:2.5mm 0 0">The image is <b>not</b> part of the unlock request —
+          the demo script calls that out explicitly. Detection and decision are separate concerns on
+          purpose: a JPEG cannot be replayed into an unlock.</p>
+      </div>
+    </div>
+
+    <div class="g3" style="margin-top:3.5mm">
+      <div class="card tint">
+        <h3>No model on the board</h3>
+        <p class="tiny" style="margin:0">The ESP32 links no face detector and stores no frames. It asks one
+          question and gets one boolean back.</p>
+      </div>
+      <div class="card tint">
+        <h3>Two independent gates</h3>
+        <p class="tiny" style="margin:0">Face presence is necessary but not sufficient; the PIN is
+          necessary but not sufficient. Both must be true within their own windows.</p>
+      </div>
+      <div class="card tint">
+        <h3>Privacy by timing</h3>
+        <p class="tiny" style="margin:0">Snapshots expire in 15 s and are never written to disk, so the
+          console shows “what is happening now”, not a history of faces.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">frontend/public/camera.js · server/index.mjs:266–296, 357–361</span></span><span class="mono">docs/bench-lock-session.md §8.7</span></div>
+</section>
+
+<!-- ============================ 11 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Owner console</span><span class="no">11 / 17</span></div>
+  <div class="body">
+    <h2>One box, five screens, zero secrets</h2>
+    <p class="lede">A Next.js App Router dashboard in Thai, same-origin with the relay through a
+      rewrite, refreshing on a 15 s beat.</p>
+
+    <div class="g23" style="margin-top:4mm">
+      <div class="tbl">
+        <table>
+          <thead><tr><th style="width:24%">Page</th><th>What it answers</th></tr></thead>
+          <tbody>
+            <tr><td class="k">เข้าสู่ระบบ · sign-in</td><td>Exchanges <span class="mono">ADMIN_TOKEN</span> for an HttpOnly session; nothing is kept in browser storage</td></tr>
+            <tr><td class="k">ภาพรวม · overview</td><td>Online? Door, lock, PIN state; opens today/this week; recent events</td></tr>
+            <tr><td class="k">กล้อง · camera</td><td>Latest snapshot, auto-refreshed every 3 s with a capture timestamp</td></tr>
+            <tr><td class="k">อุปกรณ์ · device</td><td>Wi-Fi, RSSI, uptime, heap, temperature, firmware; safety signal checklist</td></tr>
+            <tr><td class="k">เหตุการณ์ · events</td><td>Filterable trail: unlocks, PIN failures, lockouts, issue/revoke, overrides</td></tr>
+            <tr><td class="k">ความปลอดภัย · security</td><td>Issue PIN, revoke, clear lockout, emergency open (gated)</td></tr>
+          </tbody>
+        </table>
+        <div class="card tint" style="margin:3mm 0 0;background:#fafaf9">
+          <p class="tiny" style="margin:0"><b>Never rendered:</b> PIN digits, device or admin tokens, relay
+            URLs, image history, raw sensor dumps. “No data” is a first-class state, not a blank.</p>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card teal">
+          <h3>Request path</h3>
+          <div class="codeblk" style="margin-top:1.5mm">browser → /relay-api/v1/admin/…
+  ↳ Next rewrite
+     → http://127.0.0.1:8012/api/v1/admin/…</div>
+          <p class="tiny muted" style="margin:2mm 0 0">One origin, so no CORS dance and the HttpOnly
+            session cookie stays first-party.</p>
+        </div>
+        <div class="card">
+          <h3>Interaction rules</h3>
+          <ul class="tiny" style="margin-top:1.5mm">
+            <li>Poll every 15 s; manual refresh on demand</li>
+            <li>Every mutating call sends <span class="mono">X-CSRF-Token</span></li>
+            <li>Actions disabled while the box is offline</li>
+            <li>Destructive actions ask for confirmation first</li>
+            <li>A demo mode renders sample data and sends nothing</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="g3" style="margin-top:4.5mm">
+      <div class="card tint">
+        <h3>Status cards</h3>
+        <p class="tiny" style="margin:0">Security, door, lock and PIN — each derived from merged telemetry
+          and the latest status ack, with “ไม่มีข้อมูล” (no data) as an honest third state.</p>
+      </div>
+      <div class="card tint">
+        <h3>Snapshot panel</h3>
+        <p class="tiny" style="margin:0">Image fetched as a blob with a cache-buster; the object URL is
+          revoked on each refresh so nothing lingers in the tab.</p>
+      </div>
+      <div class="card tint">
+        <h3>Offline banner</h3>
+        <p class="tiny" style="margin:0">A red strip states that the box is offline and the system fails
+          closed — the console never implies it can force an action.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">frontend/app/ui/Dashboard.tsx · frontend/next.config.mjs</span></span><span class="mono">plan v2.2 §8</span></div>
+</section>
+
+<!-- ============================ 12 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Trust boundaries</span><span class="no">12 / 17</span></div>
+  <div class="body">
+    <h2>Four doors, four different keys</h2>
+    <p class="lede">Device routes, admin routes, the courier unlock route and the camera endpoints are
+      authenticated separately — and none of them trusts the others’ input.</p>
+
+    <div class="tbl" style="margin-top:4mm">
+      <table>
+        <thead><tr><th style="width:31%">Route group</th><th style="width:27%">Credential</th><th>Enforced behaviour</th></tr></thead>
+        <tbody>
+          <tr><td class="k">/api/v1/devices/{id}/*<br><span class="tiny muted">and /box/{id}/*</span></td>
+              <td><span class="mono">X-Device-Token</span></td>
+              <td>Token compared with <span class="mono">timingSafeEqual</span>; wrong device id → 404, wrong token → 401. Every hit refreshes <span class="mono">lastSeen</span>.</td></tr>
+          <tr><td class="k">…/pin-notification</td>
+              <td><span class="mono">X-Device-Token</span> + 6-digit PIN</td>
+              <td>Transient: validates <span class="mono">pin</span> and <span class="mono">ttl_min</span>, forwards one Telegram message, stores nothing. Body capped at 512 bytes.</td></tr>
+          <tr><td class="k">/api/v1/admin/*</td>
+              <td>HttpOnly session cookie<br>+ CSRF header, or bearer token</td>
+              <td>Login exchanges <span class="mono">ADMIN_TOKEN</span> for a 32-byte session and 24-byte CSRF secret, 12 h max-age. Non-GET requires <span class="mono">X-CSRF-Token</span>.</td></tr>
+          <tr><td class="k">/api/v1/unlock-request</td>
+              <td>PIN + fresh face verdict</td>
+              <td>Refuses offline, non-6-digit PIN, or <span class="mono">face_present !== true</span> before touching the board.</td></tr>
+          <tr><td class="k">/api/v1/face-result<br>/camera/frame</td>
+              <td>Open by design</td>
+              <td>Accepts only a boolean or a validated image MIME, bounded body; a verdict expires in 10 s and an image in 15 s.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="g2" style="margin-top:5mm">
+      <div class="stack">
+        <div class="card">
+          <h3>Input discipline</h3>
+          <ul class="small" style="margin-top:1.5mm">
+            <li>Bodies capped (1 MB JSON, 768 KB image) and parsed defensively.</li>
+            <li>Telemetry is an <b>allow-list</b> of 15 fields; one unknown key → 422.</li>
+            <li>Ack must carry a known <span class="mono">command_id</span> and <span class="mono">ok|error</span>.</li>
+            <li>Emergency requires <span class="mono">confirm:"OPEN"</span> plus a ≤200-character reason.</li>
+          </ul>
+        </div>
+        <div class="card tint">
+          <h3>Secrets live in exactly two files</h3>
+          <p class="tiny" style="margin:0;line-height:1.7"><span class="mono">.env</span> — tokens, port, flags, Telegram bot<br>
+            <span class="mono">firmware/include/secrets.h</span> — Wi-Fi, relay URL, device token<br>
+            Both have committed <span class="mono">.example</span> siblings; the real ones are ignored.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card amber">
+          <h3>Emergency open is a fault line, not a feature</h3>
+          <p class="small" style="margin-bottom:1.5mm">Disabled unless
+            <span class="mono">ALLOW_EMERGENCY_OPEN=true</span>. When enabled it still needs an explicit
+            confirmation string and reason, is limited to <b>3 attempts per 15 min per IP</b>, writes
+            audit events, and can POST a webhook alert with a 3 s timeout.</p>
+          <p class="tiny muted" style="margin:0">Alert failure is itself recorded —
+            <span class="mono">emergency_alert_sent</span> vs <span class="mono">emergency_alert_failed</span>.</p>
+        </div>
+        <div class="card">
+          <h3>Headers and transport</h3>
+          <p class="tiny" style="margin:0;line-height:1.7">Relay sets <span class="mono">X-Content-Type-Options: nosniff</span> on every response;
+            session cookie is <span class="mono">HttpOnly; SameSite=Lax</span>, plus <span class="mono">Secure</span>
+            when <span class="mono">COOKIE_SECURE=true</span>. Board pins a CA unless
+            <span class="mono">DEV_INSECURE_TLS</span> is set for local work.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">server/index.mjs:156–170, 228–250, 344–396</span></span><span class="mono">AGENTS.md security checklist</span></div>
+</section>
+
+<!-- ============================ 13 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Persistence</span><span class="no">13 / 17</span></div>
+  <div class="body">
+    <h2>What survives a restart — and what must not</h2>
+    <p class="lede">Runtime state is a single SQLite file in WAL mode. It is written from memory on a
+      40 ms debounce, and it is auditable by design.</p>
+
+    <div class="g23" style="margin-top:4mm">
+      <div class="stack">
+        <div class="card">
+          <h3>Five tables</h3>
+          <table style="margin-top:1.5mm">
+            <tbody>
+              <tr><td class="k">meta</td><td>Runtime blob: last seen, last status, face-override deadline</td></tr>
+              <tr><td class="k">events</td><td>Audit trail, newest first, trimmed to 500</td></tr>
+              <tr><td class="k">telemetry</td><td>Exactly one row (id = 1) holding the latest PIN-free sample</td></tr>
+              <tr><td class="k">commands</td><td>Queued, non-volatile commands with their TTL clock</td></tr>
+              <tr><td class="k">acks</td><td>Board replies keyed by command id, kept for duplicate detection</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card tint">
+          <h3>Migration path</h3>
+          <p class="tiny" style="margin:0">On first start, a legacy <span class="mono">data/node-relay.json</span>
+            is imported into the tables automatically; the JSON file is no longer written.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card green">
+          <h3>Durability choices</h3>
+          <ul class="small" style="margin-top:1.5mm">
+            <li><span class="mono">PRAGMA journal_mode = WAL</span> for crash-safe writes</li>
+            <li>Batched inside an explicit transaction: commit all, or roll back</li>
+            <li>Debounced 40 ms so a burst of events is one write</li>
+            <li>Volatile commands are deliberately skipped on save</li>
+            <li>Shutdown closes the server, then exits cleanly on SIGINT/SIGTERM</li>
+          </ul>
+        </div>
+        <div class="card red">
+          <h3>Never in this file</h3>
+          <p class="small" style="margin:0">No PIN, no PIN hash, no device token, no admin token, no
+            Telegram URL, no image bytes. The candidate PIN of a verify command lives only in the
+            in-memory queue and is cleared after the verdict.</p>
+        </div>
+        <div class="note"><span class="mark">↳</span><span>Data directory is git-ignored — including
+          <span class="mono">-wal</span> and <span class="mono">-shm</span> sidecars.</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:4.5mm">
+      <h3>Event vocabulary the console renders</h3>
+      <p class="tiny mono" style="margin:0;line-height:1.8">device_heartbeat · device_connected · unlock_success ·
+        pin_invalid · pin_locked_out · no_face · face_present · issue_pin · revoke_pin · clear_lockout ·
+        face_override_on / off · emergency_open · emergency_alert_sent / failed</p>
+    </div>
+
+    <div class="closing" style="margin-top:4mm">
+      <span class="lab">Rule</span>
+      <span class="txt">The database is a cache of what the board said, not a source of truth. When the two
+        disagree, the board wins — and the event log is what explains why.</span>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">server/index.mjs:40–110</span></span><span class="mono">docs/runbook.md §3</span></div>
+</section>
+
+<!-- ============================ 14 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Hardware &amp; bench</span><span class="no">14 / 17</span></div>
+  <div class="body">
+    <h2>The board, the relay, the bolt</h2>
+    <p class="lede">Production keeps GPIO 18 and no lock sensor. The bench build moves the relay to
+      GPIO 47, adds a keypad and reads the lock’s micro-switch on GPIO 11.</p>
+
+    <div class="g2" style="margin-top:4mm">
+      <div class="card">
+        <h3>Wiring that finally worked</h3>
+        <div class="codeblk" style="margin-top:2mm">PSU +5V ──┬── relay VCC
+          └── lock red
+PSU −    ──┬── relay GND
+           ├── ESP32 GND
+           └── relay NO
+relay COM ── lock black
+relay IN  ── GPIO47  <span class="cm">(open-drain)</span>
+lock yellow ── GPIO11 <span class="cm">(closed = locked)</span>
+lock blue   ── PSU −
+1N4007 across red/black, band to +5 V</div>
+        <p class="tiny muted" style="margin:2mm 0 0">One ground node only. <span class="mono">VCC</span> is coil
+          power, never a signal; the contact side is a dry switch with no ground.</p>
+        <table style="margin-top:2mm">
+          <thead><tr><th>Signal</th><th>Production</th><th>Bench image</th></tr></thead>
+          <tbody>
+            <tr><td>Relay drive</td><td class="k">GPIO 18</td><td class="k">GPIO 47, open-drain</td></tr>
+            <tr><td>Lock feedback</td><td>not fitted</td><td class="k">GPIO 11, pull-up</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="stack">
+        <div class="card teal">
+          <h3>Measured stroke, 1200 ms pulse</h3>
+          <table style="margin-top:1.5mm">
+            <thead><tr><th>Event</th><th style="width:34%">From start</th></tr></thead>
+            <tbody>
+              <tr><td>Relay closes</td><td class="c">~450 ms</td></tr>
+              <tr><td>Bolt retracts</td><td class="c">~1350 ms <span class="tiny muted">(≈900 after energise)</span></td></tr>
+              <tr><td>Relay releases</td><td class="c">~1650 ms</td></tr>
+              <tr><td>Re-latches</td><td class="c">~2800 ms <span class="tiny muted">(≈1.35 s after release)</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card amber">
+          <h3>Why the pulse ladder exists</h3>
+          <p class="small" style="margin:0">The threshold sits at 1190–1250 ms, so a 1200 ms pulse is a coin flip.
+            Bench mode now sends <b>1400, 1400, then 1800 ms</b> and skips a retry while the bolt has not re-latched.
+            Production has no sensor, so it cannot retry — it clamps and fires once.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="g3" style="margin-top:4.5mm">
+      <div class="card tint">
+        <h3>Safe boot, in order</h3>
+        <p class="tiny" style="margin:0">Relay pin set to inactive <b>before</b> Wi-Fi, storage or protocol start —
+          an active-low module that floats would otherwise unlock the box at power-up.</p>
+      </div>
+      <div class="card tint">
+        <h3>Non-blocking actuation</h3>
+        <p class="tiny" style="margin:0">A <span class="mono">millis()</span> state machine: POLL → ACTUATE → ACK.
+          A hard cutoff at <span class="mono">UNLOCK_MAX_MS + 500</span> releases the pin even if the duration
+          exceeds the clamp.</p>
+      </div>
+      <div class="card tint">
+        <h3>Static terminal is GET-only</h3>
+        <p class="tiny" style="margin:0">Five whitelisted routes on :80, served from PROGMEM by a pinned task.
+          No admin, no image, no write route on the board.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/main.cpp · protocol.cpp · web_server.cpp</span></span><span class="mono">docs/bench-lock-session.md §3–4</span></div>
+</section>
+
+<!-- ============================ 15 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Open issues</span><span class="no">15 / 17</span></div>
+  <div class="body">
+    <h2>What the bench proved, and what still hurts</h2>
+    <p class="lede">The full chain works — relay → board → relay → Telegram → keypad → verify → contact → bolt.
+      These are the five things standing between the demo and a dependable box.</p>
+
+    <div class="stack" style="margin-top:4mm">
+      <div class="card red">
+        <div class="row" style="justify-content:space-between;align-items:baseline">
+          <h3 style="margin:0">1 · The first pulse after idle never actuates</h3>
+          <span class="pill red">hardware suspect</span>
+        </div>
+        <p class="small" style="margin:1.5mm 0 0">Four bench runs with 1200–1400 ms pulses missed on the first
+          activation, and an identical second pulse opened the bolt at ~1180–1210 ms. Stroke time cannot
+          explain that — the <span class="mono">NO</span> contact or its terminal is not delivering current.
+          <b>Production has no sense switch, so it cannot retry:</b> the box would silently do nothing and
+          the courier would blame the PIN.</p>
+      </div>
+
+      <div class="g2">
+        <div class="card amber">
+          <div class="row" style="justify-content:space-between;align-items:baseline">
+            <h3 style="margin:0">2 · Return reliability</h3>
+            <span class="pill amber">demo risk</span>
+          </div>
+          <p class="tiny" style="margin:1.5mm 0 0">Three runs recorded re-latch at 2.0 s, never, never. A
+            fail-secure lock that sometimes stays open needs a 10× cycle count before the demo.</p>
+        </div>
+        <div class="card amber">
+          <div class="row" style="justify-content:space-between;align-items:baseline">
+            <h3 style="margin:0">3 · Clamp vs. lock rating</h3>
+            <span class="pill amber">needs a decision</span>
+          </div>
+          <p class="tiny" style="margin:1.5mm 0 0">The plan clamps to 1000–8000 ms; this lock is rated 500 ms
+            and needs <b>~900–1250 ms</b> in practice. Accept the over-rating and keep opens rare, or fit a
+            continuous-duty strike. Changing the clamp is a plan change.</p>
+        </div>
+        <div class="card amber">
+          <div class="row" style="justify-content:space-between;align-items:baseline">
+            <h3 style="margin:0">4 · Marginal 3.3 V drive</h3>
+            <span class="pill amber">robustness</span>
+          </div>
+          <p class="tiny" style="margin:1.5mm 0 0">A 3.3 V GPIO into a 5 V opto input caused coil buzz; open-drain
+            fixed it, but an NPN driver or a 3.3 V-compatible module would remove the doubt.</p>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between;align-items:baseline">
+            <h3 style="margin:0">5 · Relay reporting, server-side</h3>
+            <span class="pill">known gap</span>
+          </div>
+          <p class="tiny" style="margin:1.5mm 0 0">A timed-out <span class="mono">issue_pin</span> can stay queued
+            and fire later, so the admin sees <span class="mono">BOX_OFFLINE</span> while a PIN still arrives.
+            Wants a distinct “queued, no ack” state and per-action dedupe.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="rule" style="margin-top:3.5mm">Do not treat the first-pulse miss as a timing problem. The pulse
+      width never fixed it — only the contact changed behaviour.</div>
+
+    <div class="g3" style="margin-top:4mm">
+      <div class="card tint">
+        <h3>The demo must prove</h3>
+        <p class="tiny" style="margin:0">A PIN issued from the console arrives on Telegram, opens the box
+          once, and refuses the second attempt.</p>
+      </div>
+      <div class="card tint">
+        <h3>The demo must prove, too</h3>
+        <p class="tiny" style="margin:0">Three wrong digits trigger a lockout the console can see and clear,
+          and an offline box never reports success.</p>
+      </div>
+      <div class="card tint">
+        <h3>The demo must not hide</h3>
+        <p class="tiny" style="margin:0">A missed first pulse, or a bolt that stays out, is a known open
+          issue — say it before someone discovers it.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Source: <span class="mono">docs/bench-lock-session.md §6–8</span></span><span class="mono">recorded 2026-11-30 · image 0f6e85e</span></div>
+</section>
+
+<!-- ============================ 16 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Running it</span><span class="no">16 / 17</span></div>
+  <div class="body">
+    <h2>Three terminals and one tunnel</h2>
+    <p class="lede">You can exercise every path with no hardware at all: the fake board implements the
+      same PIN lifecycle, lockout and ack contract in Node.</p>
+
+    <div class="g2" style="margin-top:4mm">
+      <div class="stack">
+        <div class="card">
+          <h3>1 · Relay — port 8012</h3>
+          <div class="codeblk" style="margin-top:1.5mm">cd server
+npm install
+npm run dev   <span class="cm"># node --env-file=../.env</span></div>
+        </div>
+        <div class="card">
+          <h3>2 · Fake board</h3>
+          <div class="codeblk" style="margin-top:1.5mm">node scripts/fake_box.mjs \
+  --device-id device01 \
+  --base-url http://localhost:8012 \
+  --device-token "$DEVICE_TOKEN" --show-pin</div>
+        </div>
+        <div class="card">
+          <h3>3 · Dashboard — port 8011</h3>
+          <div class="codeblk" style="margin-top:1.5mm">cd frontend
+npm install
+npm run dev -- -p 8011</div>
+          <p class="tiny muted" style="margin:2mm 0 0">Open <span class="mono">http://localhost:8011</span>, sign in with
+            <span class="mono">ADMIN_TOKEN</span>. Courier page: <span class="mono">/camera</span>.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card teal">
+          <h3>HTTPS for the camera</h3>
+          <div class="codeblk" style="margin-top:1.5mm">cloudflared tunnel --url http://localhost:8011</div>
+          <p class="tiny" style="margin:2mm 0 0">Open <span class="mono">&lt;tunnel&gt;/camera</span> on the phone.
+            Only the Next.js origin needs tunnelling — the page reaches the relay through
+            <span class="mono">/relay-api</span> on the same origin.</p>
+        </div>
+        <div class="card">
+          <h3>Firmware</h3>
+          <div class="codeblk" style="margin-top:1.5mm">node scripts/build_web_assets.mjs
+pio run -d firmware
+pio run -d firmware -t upload
+pio device monitor -b 115200</div>
+          <p class="tiny muted" style="margin:2mm 0 0">Bench image:
+            <span class="mono">pio run -d firmware -e testbench</span> · re-run the asset script whenever
+            <span class="mono">web/</span> changes, or the header check fails.</p>
+        </div>
+        <div class="card tint">
+          <h3>Pre-delivery checks</h3>
+          <div class="codeblk" style="margin-top:1.5mm">node --check server/index.mjs
+node scripts/build_web_assets.mjs --check
+npm run lint  --prefix frontend   <span class="cm"># tsc --noEmit</span>
+npm run build --prefix frontend</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:3.5mm"><span class="mark">↳</span><span>Ports are fixed by convention:
+      relay <b>8012</b>, Next.js <b>8011</b>. The tunnel exposes only the console; the relay is reached through
+      <span class="mono">/relay-api</span> on the same origin, so the API hub is never published directly.</span></div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">docs/runbook.md §1–10 · README.md</span></span><span class="mono">.env.example</span></div>
+</section>
+
+<!-- ============================ 17 ============================ -->
+<section class="s">
+  <div class="top"><span class="sec">Where it goes next</span><span class="no">17 / 17</span></div>
+  <div class="body">
+    <h2>Definition of done, and the honest gaps</h2>
+    <p class="lede">Most of the contract is already satisfied. What remains is one server behaviour,
+      one hardware question, and a bench test that decides both.</p>
+
+    <div class="g2" style="margin-top:4mm">
+      <div class="stack">
+        <div class="card green">
+          <h3>Already true</h3>
+          <ul class="small" style="margin-top:1.5mm">
+            <li>Hub starts on 8012, health returns <span class="mono">ok</span></li>
+            <li>Any adapter can poll, receive, ack and post telemetry</li>
+            <li>Dashboard shows online, door/lock/PIN, telemetry, stats, events</li>
+            <li>PIN authority stays on the board; no PIN in relay state or UI</li>
+            <li>Duration clamped on both sides; every command has id, TTL, ack, dedupe</li>
+            <li>Offline, replay, lockout, expiry and emergency paths fail safe</li>
+            <li>No Python runtime, source or package in the repository</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card amber">
+          <h3>Next, in order</h3>
+          <ol class="small" style="margin-top:1.5mm">
+            <li><b>Server:</b> return “queued, no ack” instead of <span class="mono">BOX_OFFLINE</span>,
+              and dedupe <span class="mono">issue_pin</span> so one action is one PIN.</li>
+            <li><b>Hardware:</b> re-seat or replace the relay module; expect attempt 1 to succeed, then
+              collapse the pulse ladder to a single 1400 ms pulse.</li>
+            <li><b>Bench:</b> run the open/re-latch cycle 10× and count failures before any demo.</li>
+            <li><b>Decision:</b> clamp minimum vs. this lock’s 500 ms rating — change the plan if it changes.</li>
+            <li><b>Driver:</b> NPN or Schottky + pull-up so the ESP32 never sources into a 5 V input.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <div class="g3" style="margin-top:5mm">
+      <div class="card teal">
+        <h3>Design that will hold</h3>
+        <p class="tiny" style="margin:0">Board-authoritative secrets, a hub that only coordinates, and a
+          browser that may say “a face is here” but never “open”.</p>
+      </div>
+      <div class="card blue">
+        <h3>Design that already paid off</h3>
+        <p class="tiny" style="margin:0">Ack-gated success and volatile verify commands kept every failure
+          path honest — including the ones only found on the bench.</p>
+      </div>
+      <div class="card violet">
+        <h3>What to watch</h3>
+        <p class="tiny" style="margin:0">A fail-secure lock that occasionally stays open, and a contact that
+          skips its first activation, are the two things that turn a good demo into a bad story.</p>
+      </div>
+    </div>
+
+    <div class="rule" style="margin-top:5mm">Keep changes small, and update the plan, runbook and demo script
+      in the same commit as the behaviour.</div>
+
+    <div class="closing" style="margin-top:4mm">
+      <span class="lab">Bottom line</span>
+      <span class="txt">The software contract is done and defensible: a board-owned secret, an ack-gated
+        relay, and a console that only shows what it can prove. What is left is <b>hardware truth</b> —
+        one contact, one re-latch count, one clamp decision.</span>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">plan v2.2 §10 · docs/bench-lock-session.md §7</span></span><span class="mono">end of deck</span></div>
+</section>
+
+</div>
+</body>
+</html>
