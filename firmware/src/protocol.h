@@ -12,6 +12,15 @@ class Protocol {
   void begin(PinStore *store);
   void tick();
 
+  // Best-effort telemetry POST. Never blocks longer than a few seconds and
+  // silently gives up when the relay is unreachable: reporting must not
+  // delay a queued command or an actuation cutoff.
+  bool postTelemetry(const String &json);
+
+  // True while the solenoid window is open. The sensor layer uses the rising
+  // edge to excuse the lid opening that follows a commanded unlock.
+  bool actuating() const { return state_ == State::ACTUATE; }
+
  private:
   enum class State { POLL, ACTUATE, ACK };
 
@@ -42,7 +51,8 @@ class Protocol {
   bool postAck(const String &body);
   bool postPinNotification(const String &pin, uint32_t ttl_min, uint32_t expires_at);
   int httpGet(const String &url, String &response);
-  int httpPostJson(const String &url, const String &body);
+  int httpPostJson(const String &url, const String &body,
+                   uint32_t timeout_ms = HTTP_TIMEOUT_MS);
 
   bool seen(const String &id) const;
   void remember(const String &id);

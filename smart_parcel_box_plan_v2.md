@@ -108,6 +108,12 @@ Ack:
 - Actuation uses a `millis()` state machine and hard cutoff.
 - PBKDF2-HMAC-SHA256 with per-PIN salt is stored in NVS.
 - A device adapter posts PIN-free telemetry periodically and on important state changes.
+- Lid state comes from an LDR on ADC1; theft detection from an MPU6050 on I2C;
+  a dedicated 5 V siren, an RGB PIN LED and a single face LED report alarm,
+  PIN and face state.
+  Sampling runs in its own task so the 20 s long-poll cannot blind the alarm.
+- The alarm reports `door_open` and a `tamper` event; it never energises the
+  relay. Pin map and test steps: `docs/sensors-plan.md`.
 - PIN delivery is centralized: the board posts a transient authenticated
   notification request and the Node relay sends the Telegram message.
 - Static host serves only whitelisted terminal GET assets.

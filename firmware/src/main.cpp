@@ -1,21 +1,52 @@
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <WiFi.h>
+#include <Wire.h>
 #include <time.h>
 
 #include "config.h"
 #include "pin_store.h"
 #include "protocol.h"
 #include "secrets.h"
+#include "sensors.h"
 #include "web_server.h"
 
 PinStore pinStore;
 Protocol protocol;
+Sensors sensors;
 
 namespace {
 
 uint32_t nextWifiAttempt = 0;
 bool webStarted = false;
 uint8_t wifiFailures = 0;
+
+uint32_t nextTelemetryMs = 0;
+bool doorKnown = false;
+bool lastDoorOpen = false;
+bool wasActuating = false;
+
+void reportStatus(const char *event) {
+  if (WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+  StaticJsonDocument<320> doc;
+  doc["uptime_s"] = millis() / 1000;
+  doc["rssi"] = WiFi.RSSI();
+  doc["free_heap"] = ESP.getFreeHeap();
+  doc["wifi_connected"] = true;
+  doc["time_synced"] = time(nullptr) >= 1600000000;
+  if (sensors.doorKnown()) {
+    doc["door_open"] = sensors.doorOpen();
+  }
+  if (event != nullptr) {
+    doc["event"] = event;
+  }
+  String body;
+  serializeJson(doc, body);
+  Serial.printf("[telemetry] %s -> %s\n", event != nullptr ? event : "status",
+                protocol.postTelemetry(body) ? "ok" : "not delivered");
+}
 
 void driveRelay(bool active) {
   const int level = RELAY_ACTIVE_LOW ? (active ? LOW : HIGH) : (active ? HIGH : LOW);
@@ -111,6 +142,15 @@ void setup() {
   pinMode(RELAY_PIN, OUTPUT);
   driveRelay(false);
 
+#if BOARD_SENSORS
+  // The sensor task starts before Wi-Fi: the lid and the theft alarm must work
+  // even if the network never comes up.
+  Wire.begin(BOARD_I2C_SDA, BOARD_I2C_SCL);
+  sensors.begin();
+  Serial.printf("[sensors] lid=GPIO%d imu=%s alarm=GPIO%d\n", BOARD_LDR_PIN,
+                sensors.imuOk() ? "MPU6050 at 0x68" : "NOT FOUND", BOARD_ALARM_PIN);
+#endif
+
   pinStore.begin();
   Serial.printf("Smart parcel box %s\n", BOX_ID);
   WiFi.onEvent(onWifiEvent);
@@ -128,6 +168,23 @@ void setup() {
 }
 
 void loop() {
+  // Report before the poll: a tamper event or a lid change should not wait for
+  // a 20 s long-poll to return.
+  if (sensors.takeTamperCause()) {
+    Serial.println("[tamper] alarm raised");
+    reportStatus("tamper");
+  }
+  if (sensors.doorKnown()) {
+    if (!doorKnown) {
+      doorKnown = true;
+      lastDoorOpen = sensors.doorOpen();
+      reportStatus(nullptr);
+    } else if (sensors.doorOpen() != lastDoorOpen) {
+      lastDoorOpen = sensors.doorOpen();
+      reportStatus(lastDoorOpen ? "door_open" : "door_closed");
+    }
+  }
+
   // Keep trying to reconnect, but never skip protocol.tick(): the actuation
   // cutoff must run even while Wi-Fi is down.
   ensureWiFi();
@@ -136,5 +193,17 @@ void loop() {
     webStarted = true;
   }
   protocol.tick();
+
+  // The unlock that just started excuses the lid opening that follows it.
+  const bool actuating = protocol.actuating();
+  if (actuating && !wasActuating) {
+    sensors.noteUnlock();
+  }
+  wasActuating = actuating;
+
+  if (millis() >= nextTelemetryMs) {
+    nextTelemetryMs = millis() + 60000;
+    reportStatus(nullptr);
+  }
   delay(10);
 }

@@ -31,6 +31,7 @@
 #include "pin_store.h"
 #include "protocol.h"
 #include "secrets.h"
+#include "sensors.h"
 #include "testbench_pins.h"
 #include "web_server.h"
 
@@ -74,10 +75,12 @@ uint8_t lcd_page = 0;
 
 PinStore pinStore;
 Protocol protocol;
+Sensors sensors;
 bool web_started = false;
 
 Mode mode = MODE_MENU;
 String pin_entry;
+uint32_t face_poll_next = 0;
 
 // ---------- small helpers ----------
 
@@ -114,10 +117,16 @@ void lcdShow(const String &line1, const String &line2 = "") {
   if (!lcd_ok) {
     return;
   }
+  // The sensor task shares this I2C bus with the LCD. A skipped frame is
+  // better than two interleaved transactions on the wire.
+  if (!sensors.i2cLock(50)) {
+    return;
+  }
   lcd.setCursor(0, 0);
   lcd.print(fitLine(line1));
   lcd.setCursor(0, 1);
   lcd.print(fitLine(line2));
+  sensors.i2cUnlock();
 }
 
 void buzzerWrite(bool on) {
@@ -169,12 +178,17 @@ bool initLcd() {
   if (lcd_ok) {
     return true;
   }
+  if (!sensors.i2cLock(200)) {
+    return false;
+  }
   if (!i2cPresent(TB_LCD_I2C_ADDR)) {
+    sensors.i2cUnlock();
     return false;
   }
   lcd.begin(TB_LCD_COLS, TB_LCD_ROWS);
   lcd.backlight();
   lcd_ok = true;
+  sensors.i2cUnlock();
   return true;
 }
 
@@ -337,28 +351,101 @@ int httpGet(const String &url, bool device_auth, String &body, uint32_t timeout_
   return code;
 }
 
+int httpPostJson(const String &url, bool device_auth, const String &payload,
+                 uint32_t timeout_ms) {
+  HTTPClient http;
+
+  if (url.startsWith("https://")) {
+    WiFiClientSecure client;
+    client.setTimeout(timeout_ms / 1000);
+#if DEV_INSECURE_TLS
+    client.setInsecure();
+#else
+    client.setCACert(RELAY_ROOT_CA);
+#endif
+    if (!http.begin(client, url)) {
+      return -1;
+    }
+    http.setTimeout(timeout_ms);
+    if (device_auth) {
+      http.addHeader("X-Device-Token", DEVICE_TOKEN);
+    }
+    http.addHeader("Content-Type", "application/json");
+    const int code = http.POST(payload);
+    http.end();
+    return code;
+  }
+
+  WiFiClient client;
+  if (!http.begin(client, url)) {
+    return -1;
+  }
+  http.setTimeout(timeout_ms);
+  if (device_auth) {
+    http.addHeader("X-Device-Token", DEVICE_TOKEN);
+  }
+  http.addHeader("Content-Type", "application/json");
+  const int code = http.POST(payload);
+  http.end();
+  return code;
+}
+
+// Report one state change to the relay. Telemetry carries no PIN material and
+// only fields the relay's allowlist accepts.
+void reportTelemetry(const char *event) {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.printf("[telemetry] %s not sent (no Wi-Fi)\n", event);
+    return;
+  }
+  StaticJsonDocument<320> doc;
+  doc["uptime_s"] = millis() / 1000;
+  doc["rssi"] = WiFi.RSSI();
+  doc["free_heap"] = ESP.getFreeHeap();
+  doc["wifi_connected"] = true;
+  if (sensors.doorKnown()) {
+    doc["door_open"] = sensors.doorOpen();
+  }
+  doc["event"] = event;
+  String payload;
+  serializeJson(doc, payload);
+  const int code =
+      httpPostJson(apiBase() + "/api/v1/devices/" + String(BOX_ID) + "/telemetry", true,
+                   payload, 3000);
+  Serial.printf("[telemetry] %s -> HTTP %d\n", event, code);
+}
+
 // Ask the relay what the camera page last reported. Only a verdict that is
 // present *and* fresh passes; no page, a stale verdict or a network error all
 // keep the box locked. The PIN is verified on the board, so it never leaves.
-bool faceVerdictFresh(int &age_s) {
+enum class FaceVerdict { Unavailable, Stale, Ready };
+
+FaceVerdict fetchFaceVerdict(int &age_s, uint32_t timeout_ms) {
   age_s = -1;
-  if (WiFi.status() != WL_CONNECTED && !wifiConnect(8000)) {
-    return false;
+  if (WiFi.status() != WL_CONNECTED) {
+    return FaceVerdict::Unavailable;
   }
   String body;
   const int code =
-      httpGet(apiBase() + "/api/v1/box/" + String(BOX_ID) + "/face", true, body, 8000);
+      httpGet(apiBase() + "/api/v1/box/" + String(BOX_ID) + "/face", true, body, timeout_ms);
   if (code != 200) {
     Serial.printf("[face] relay HTTP %d\n", code);
-    return false;
+    return FaceVerdict::Unavailable;
   }
   StaticJsonDocument<256> doc;
   if (deserializeJson(doc, body)) {
     Serial.println("[face] bad JSON");
-    return false;
+    return FaceVerdict::Unavailable;
   }
   age_s = doc["age_s"] | -1;
-  return (doc["face_present"] | false) && (doc["fresh"] | false);
+  return ((doc["face_present"] | false) && (doc["fresh"] | false)) ? FaceVerdict::Ready
+                                                                  : FaceVerdict::Stale;
+}
+
+bool faceVerdictFresh(int &age_s) {
+  if (WiFi.status() != WL_CONNECTED && !wifiConnect(8000)) {
+    return false;
+  }
+  return fetchFaceVerdict(age_s, 8000) == FaceVerdict::Ready;
 }
 
 // ---------- NVS probe ----------
@@ -387,8 +474,10 @@ void drawMenu() {
     lcdShow("1 LCD 2 Key 3 Buz", "4 Rly 5 WiFi 6 HTTP");
   } else if (lcd_page == 1) {
     lcdShow("7 Tel 8 PIN 9 Lock", "0 Exp *Live #Web");
-  } else {
+  } else if (lcd_page == 2) {
     lcdShow("N Enter PIN", "U Status  S Menu");
+  } else {
+    lcdShow("C Lid  G Gyro", "T Siren  V Quiet");
   }
 }
 
@@ -418,6 +507,10 @@ void showMenu() {
   Serial.println(" # Static web terminal server");
   Serial.println(" N Type a PIN from Telegram (needs a fresh face on /camera)");
   Serial.println(" U PIN status + NVS probe");
+  Serial.println(" C Lid / light sensor (raw + open/closed)");
+  Serial.println(" G Gyro / theft monitor (tilt, shock, armed)");
+  Serial.println(" T Alarm test (siren + both LEDs)");
+  Serial.println(" V Silence / clear alarm");
   Serial.println(" S Menu   L/R LCD page   (serial: type the same key + Enter)");
   Serial.println(" Relay keys (4 P A Q D) need a second press within 5 s");
 }
@@ -426,17 +519,24 @@ void testLcd() {
   Serial.println("[test] LCD / I2C scan");
   lcdShow("I2C scan...", "");
   int found = 0;
-  for (uint8_t address = 0x20; address < 0x28; address++) {
-    if (i2cPresent(address)) {
-      Serial.printf("[i2c] found 0x%02X\n", address);
+  if (sensors.i2cLock(500)) {
+    for (uint8_t address = 0x20; address < 0x28; address++) {
+      if (i2cPresent(address)) {
+        Serial.printf("[i2c] found 0x%02X\n", address);
+        found++;
+      }
+    }
+    for (uint8_t address = 0x38; address < 0x40; address++) {
+      if (i2cPresent(address)) {
+        Serial.printf("[i2c] found 0x%02X\n", address);
+        found++;
+      }
+    }
+    if (i2cPresent(BOARD_IMU_ADDR)) {
+      Serial.printf("[i2c] found 0x%02X (MPU6050)\n", BOARD_IMU_ADDR);
       found++;
     }
-  }
-  for (uint8_t address = 0x38; address < 0x40; address++) {
-    if (i2cPresent(address)) {
-      Serial.printf("[i2c] found 0x%02X\n", address);
-      found++;
-    }
+    sensors.i2cUnlock();
   }
   Serial.printf("[i2c] %d device(s)\n", found);
 
@@ -645,6 +745,9 @@ uint32_t pulseAndWatch(uint32_t duration_ms) {
 }
 
 void testLockPulse() {
+  // A bench pulse is a commanded unlock, so a lid that opens after it is not
+  // forced entry.
+  sensors.noteUnlock();
   // 1400 twice, then 1800. On this bench the first activation of the relay
   // often does not conduct, so the second try is the one that usually works;
   // the 1800 ms step only exists for a genuinely slow stroke.
@@ -712,6 +815,95 @@ void testLockSense() {
     delay(20);
   }
   Serial.println("[sense] stopped");
+}
+
+void testLid() {
+  Serial.printf("[test] lid/light sensor on GPIO%d (open when raw %s %d, hysteresis %d)\n",
+                BOARD_LDR_PIN, BOARD_LDR_OPEN_IS_LOW ? "<" : ">", BOARD_LDR_THRESHOLD,
+                BOARD_LDR_HYSTERESIS);
+  if (BOARD_LDR_USE_PULLUP) {
+    Serial.println("[lid] direct mode: LDR to GND, internal pull-up is the other leg");
+  } else {
+    Serial.println("[lid] divider mode: LDR to 3V3, 10k to GND, tap on the pin");
+  }
+
+  // Pin sanity check: with no LDR fitted the pull-up lifts the pin to full
+  // scale; with the LDR in place the reading follows the light.
+  pinMode(BOARD_LDR_PIN, INPUT_PULLUP);
+  delay(120);
+  const int pulled = sensors.lightRaw();
+  const int level = digitalRead(BOARD_LDR_PIN);
+  Serial.printf("[lid] selftest pulled_up=%d digital=%d\n", pulled, level);
+  if (pulled >= 3900 && level == HIGH) {
+    Serial.println("[lid] pin floats high: no LDR wired, or it is open circuit");
+  } else {
+    Serial.println("[lid] LDR present; cover it and watch the raw value rise");
+  }
+  Serial.println("[lid] open and close the lid; S stops and suggests a threshold");
+  int lo = 4095;
+  int hi = 0;
+  uint32_t last_print = 0;
+  while (true) {
+    const int raw = sensors.lightRaw();
+    if (raw < lo) lo = raw;
+    if (raw > hi) hi = raw;
+    if (millis() - last_print > 500) {
+      last_print = millis();
+      Serial.printf("[lid] raw=%4d pin=%d lid=%s known=%d min=%d max=%d\n", raw,
+                    digitalRead(BOARD_LDR_PIN), sensors.doorOpen() ? "OPEN" : "closed",
+                    sensors.doorKnown(), lo, hi);
+      lcdShow(sensors.doorOpen() ? "Lid OPEN" : "Lid closed", String("raw ") + raw);
+    }
+    char key = keypad.getKey();
+    if (!key) {
+      key = serialKey();
+    }
+    if (key == 'S') {
+      break;
+    }
+    delay(20);
+  }
+  const int mid = (lo + hi) / 2;
+  Serial.printf("[lid] stopped; min=%d max=%d -> set BOARD_LDR_THRESHOLD to about %d\n", lo,
+                hi, mid);
+}
+
+void testImu() {
+  Serial.println("[test] gyro / theft monitor (MPU6050)");
+  if (!sensors.imuOk()) {
+    Serial.println("[imu] not found at 0x68; check SDA=9 SCL=10, VCC=3.3 V, AD0=GND");
+    lcdShow("MPU6050 missing", "0x68 SDA9 SCL10");
+    return;
+  }
+  Serial.printf("[imu] arm %d ms after the lid closes; tilt>%.0f deg for %d ms, shock>%.1f g x%d\n",
+                BOARD_TAMPER_ARM_MS, BOARD_TAMPER_TILT_DEG, BOARD_TAMPER_TILT_MS,
+                BOARD_TAMPER_SHOCK_G, BOARD_TAMPER_SHOCK_COUNT);
+  Serial.println("[imu] close the lid, wait for armed=1, then tilt or shake; S stops");
+  uint32_t last_print = 0;
+  while (true) {
+    if (millis() - last_print > 500) {
+      last_print = millis();
+      Serial.printf("[imu] a=%.2f g tilt=%.1f deg lid=%s armed=%d alarm=%d\n", sensors.accelG(),
+                    sensors.tiltDeg(), sensors.doorOpen() ? "OPEN" : "closed", sensors.armed(),
+                    sensors.alarmActive());
+    }
+    char key = keypad.getKey();
+    if (!key) {
+      key = serialKey();
+    }
+    if (key == 'S') {
+      break;
+    }
+    delay(20);
+  }
+  Serial.println("[imu] stopped");
+}
+
+void testAlarm() {
+  Serial.println("[test] alarm buzzer + both RGB LEDs, 3 s");
+  sensors.alarmSelfTest(3000);
+  delay(3000);
+  Serial.println("[alarm] done; silent siren = check the NPN driver, 5 V feed and GPIO12");
 }
 
 void testWifi() {
@@ -957,7 +1149,12 @@ void enterLive() {
 void startPinEntry() {
   mode = MODE_PIN_ENTRY;
   wipe(pin_entry);
+  face_poll_next = 0;
+  sensors.setPinState(PinLedState::Blank);
+  sensors.setFaceState(FaceLedState::Off);
   Serial.println("[pin] type 6 digits, N = verify, S = cancel; digits are masked");
+  Serial.println("[pin] LEDs: PIN blue=typing green=ok red=fail; face on=ready, blink=no face");
+  Serial.println("[pin] wait for the face LED to come on, then type");
   lcdShow("PIN: ", "N=OK S=cancel");
 }
 
@@ -1041,12 +1238,26 @@ void handleMenuKey(char key) {
     case 'B':
       testLockSense();
       break;
+    case 'C':
+      testLid();
+      break;
+    case 'G':
+      testImu();
+      break;
+    case 'T':
+      testAlarm();
+      break;
+    case 'V':
+      sensors.silenceAlarm();
+      Serial.println("[alarm] silenced and cleared");
+      lcdShow("Alarm cleared", "");
+      break;
     case 'L':
-      lcd_page = static_cast<uint8_t>((lcd_page + 2) % 3);
+      lcd_page = static_cast<uint8_t>((lcd_page + 3) % 4);
       drawMenu();
       break;
     case 'R':
-      lcd_page = static_cast<uint8_t>((lcd_page + 1) % 3);
+      lcd_page = static_cast<uint8_t>((lcd_page + 1) % 4);
       drawMenu();
       break;
     case 'S':
@@ -1111,6 +1322,32 @@ void tickKeypad() {
   }
 }
 
+// Keep the face LED honest before the courier starts typing. The poll only
+// runs while the buffer is empty: an HTTP GET blocks for up to a second, and a
+// digit pressed during that window would be lost.
+void tickFaceLed() {
+  if (pin_entry.length() > 0) {
+    return;
+  }
+  const uint32_t now = millis();
+  if (now < face_poll_next) {
+    return;
+  }
+  face_poll_next = now + 2500;
+  int age_s = -1;
+  switch (fetchFaceVerdict(age_s, 900)) {
+    case FaceVerdict::Ready:
+      sensors.setFaceState(FaceLedState::Base);
+      break;
+    case FaceVerdict::Stale:
+      sensors.setFaceState(FaceLedState::Stale);
+      break;
+    default:
+      sensors.setFaceState(FaceLedState::Off);
+      break;
+  }
+}
+
 void tickPinEntry() {
   char key = keypad.getKey();
   bool from_serial = false;
@@ -1119,6 +1356,7 @@ void tickPinEntry() {
     from_serial = true;
   }
   if (!key) {
+    tickFaceLed();
     delay(10);
     return;
   }
@@ -1126,6 +1364,8 @@ void tickPinEntry() {
   if (key >= '0' && key <= '9') {
     if (pin_entry.length() < PIN_LEN) {
       pin_entry += key;
+      sensors.setPinDigits(static_cast<uint8_t>(pin_entry.length()));
+      sensors.setPinState(PinLedState::Typing);
     }
     if (from_serial) {
       Serial.print('*');
@@ -1135,6 +1375,8 @@ void tickPinEntry() {
   }
   if (key == 'S') {
     wipe(pin_entry);
+    sensors.setPinState(PinLedState::Blank);
+    sensors.setFaceState(FaceLedState::Off);
     Serial.println("\n[pin] entry cancelled");
     showMenu();
     return;
@@ -1149,6 +1391,8 @@ void tickPinEntry() {
     int age_s = -1;
     if (!faceVerdictFresh(age_s)) {
       wipe(pin_entry);
+      sensors.setPinState(PinLedState::Blank);
+      sensors.setFaceState(FaceLedState::Stale);
       Serial.printf("\n[pin] no fresh face from the camera page (age=%d s); locked, PIN not used\n",
                     age_s);
       lcdShow("No face", "locked");
@@ -1164,11 +1408,15 @@ void tickPinEntry() {
     lcdShow(result.pin_ok ? "PIN OK" : "PIN FAIL",
             result.locked_out ? "LOCKED OUT" : "");
     if (result.pin_ok) {
+      sensors.setPinState(PinLedState::Ok);
+      sensors.setFaceState(FaceLedState::Success);
       // Bench-only end-to-end check: a verified PIN drives the lock exactly
       // like the production unlock path, with the sense trace attached.
       Serial.println("[pin] PIN OK -> unlocking");
       testLockPulse();
     } else {
+      sensors.setPinState(result.locked_out ? PinLedState::LockedOut : PinLedState::Fail);
+      sensors.setFaceState(FaceLedState::Off);
       delay(1200);
     }
     showMenu();
@@ -1180,6 +1428,7 @@ void tickPinEntry() {
 void tickLive() {
   // Recover like production does. Without this, a deauth after a beacon loss
   // leaves the radio holding a stale PMK and it never rejoins on its own.
+  static bool was_actuating = false;
   static uint32_t next_wifi = 0;
   if (WiFi.status() != WL_CONNECTED) {
     if (millis() >= next_wifi) {
@@ -1190,6 +1439,12 @@ void tickLive() {
     }
   }
   protocol.tick();
+  const bool actuating = protocol.actuating();
+  if (actuating && !was_actuating) {
+    sensors.noteUnlock();
+    Serial.println("[live] unlock commanded; a lid opening now is legitimate");
+  }
+  was_actuating = actuating;
   const char key = readInput();
   if (key == 'S') {
     relayWrite(false);
@@ -1214,8 +1469,6 @@ void setup() {
   digitalWrite(TB_RELAY_PIN, relayInactiveLevel());
   pinMode(TB_BUZZER_PIN, OUTPUT);
   buzzerWrite(false);
-  pinMode(TB_STATUS_LED, OUTPUT);
-  digitalWrite(TB_STATUS_LED, LOW);
   pinMode(TB_LOCK_SENSE, INPUT_PULLUP);
 
   Serial.begin(115200);
@@ -1229,6 +1482,10 @@ void setup() {
 
   Wire.begin(TB_LCD_SDA, TB_LCD_SCL);
   Wire.setTimeOut(50);
+  sensors.begin();
+  Serial.printf("[sensors] lid=GPIO%d imu=%s alarm=GPIO%d\n", BOARD_LDR_PIN,
+                sensors.imuOk() ? "MPU6050 at 0x68" : "NOT FOUND",
+                BOARD_ALARM_PIN);
   lcd_ok = initLcd();
   if (lcd_ok) {
     Serial.println("[lcd] 16x2 at 0x27 ready");
@@ -1239,11 +1496,10 @@ void setup() {
   pinStore.begin();
   protocol.begin(&pinStore);
 
-  // Pulse the optional external status LED on TB_STATUS_LED.
-  digitalWrite(TB_STATUS_LED, HIGH);
-  delay(300);
-  digitalWrite(TB_STATUS_LED, LOW);
-  Serial.printf("[led] status LED pulse on GPIO%d (optional)\n", TB_STATUS_LED);
+  // Both status LEDs cycle R/G/B/white once, so a miswired channel is obvious
+  // before anything else runs. Replaces the old single status LED on GPIO2.
+  Serial.println("[leds] self-test: PIN RGB R/G/B/white, face LED blinks");
+  sensors.ledSelfTest();
 
   Serial.printf("[boot] chip=%s free_heap=%lu\n", ESP.getChipModel(),
                 static_cast<unsigned long>(ESP.getFreeHeap()));
@@ -1252,6 +1508,14 @@ void setup() {
 }
 
 void loop() {
+  // Theft detection runs in its own task; this only reports what it flagged.
+  const uint8_t cause = sensors.takeTamperCause();
+  if (cause) {
+    Serial.printf("[tamper] alarm: %s%s%s\n", (cause & 0x01) ? "tilt " : "",
+                  (cause & 0x02) ? "shock " : "",
+                  (cause & 0x04) ? "lid-forced" : "");
+    reportTelemetry("tamper");
+  }
   switch (mode) {
     case MODE_KEYPAD:
       tickKeypad();

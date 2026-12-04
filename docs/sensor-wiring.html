@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Full bench wiring — ESP32-S3 parcel box</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --fg:#16181d; --muted:#5b6270; --card:#ffffff;
+    --line:#d9dce3; --pos:#dc2626; --neg:#1f2937; --sig:#7c3aed;
+    --relay:#059669; --lock:#4f46e5; --warn:#b45309; --warn-bg:#fff7e6;
+    --bad:#b91c1c; --bad-bg:#fef2f2; --ok:#15803d; --ok-bg:#f0fdf4;
+    --v33:#d97706; --v5:#dc2626; --i2c:#2563eb; --ribbon:#6b7280;
+    --led-r:#dc2626; --led-g:#16a34a; --led-b:#2563eb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111318; --fg:#e8eaf0; --muted:#9aa3b2; --card:#1a1d24;
+      --line:#2b3039; --pos:#f87171; --neg:#c9ced8; --sig:#a78bfa;
+      --relay:#34d399; --lock:#a5b4fc; --warn:#fbbf24; --warn-bg:#2a2213;
+      --bad:#f87171; --bad-bg:#2a1616; --ok:#4ade80; --ok-bg:#14251a;
+      --v33:#fbbf24; --v5:#f87171; --i2c:#60a5fa; --ribbon:#9aa3b2;
+      --led-r:#f87171; --led-g:#4ade80; --led-b:#60a5fa;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--fg);
+    font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  main{max-width:1180px;margin:0 auto}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 28px;font-size:15px}
+  h2{font-size:19px;margin:38px 0 12px;letter-spacing:-.01em}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:6px 0}
+  .card.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+  .card.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}
+  .card.ok{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+  .card.warn h3{color:var(--warn)} .card.bad h3{color:var(--bad)} .card.ok h3{color:var(--ok)}
+  table{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+  tr:last-child td{border-bottom:0}
+  code{font:13.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 5px;border-radius:5px}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:7px}
+  .sw.r{background:var(--pos)} .sw.b{background:var(--neg)} .sw.g{background:var(--led-g)}
+  .sw.o{background:var(--v33)} .sw.v{background:var(--v5)} .sw.s{background:var(--sig)}
+  .sw.u{background:#3b82f6}
+  ol,ul{margin:8px 0;padding-left:22px} li{margin:6px 0}
+  .svgborder{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:10px;margin:10px 0}
+  svg{display:block;width:100%;height:auto}
+  .cap{color:var(--muted);font-size:13.5px;margin:10px 2px 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .t{font:14px system-ui,sans-serif;fill:var(--fg)}
+  .ts{font:12px system-ui,sans-serif;fill:var(--muted)}
+  .txs{font:11px system-ui,sans-serif;fill:var(--muted)}
+  .tb{font:600 16px system-ui,sans-serif;fill:var(--fg)}
+  .tm{font:600 13px system-ui,sans-serif;fill:var(--muted)}
+  .pin{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--fg)}
+  .pinm{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--muted)}
+  .wire{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .sig{stroke:var(--sig)} .i2c{stroke:var(--i2c)}
+  .wr{stroke:var(--led-r)} .wg{stroke:var(--led-g)} .wb{stroke:var(--led-b)}
+  .ribbon{stroke:var(--ribbon);stroke-width:10}
+  .rail{stroke-width:5;stroke-linecap:round}
+  .box{stroke-width:2}
+  .bx-mcu{fill:color-mix(in srgb,var(--sig) 9%,transparent);stroke:var(--sig)}
+  .bx-mod{fill:color-mix(in srgb,var(--fg) 4%,transparent);stroke:var(--muted)}
+  .bx-sens{fill:color-mix(in srgb,var(--i2c) 10%,transparent);stroke:var(--i2c)}
+  .bx-pwr{fill:color-mix(in srgb,var(--v5) 9%,transparent);stroke:var(--v5)}
+  .bx-led{fill:color-mix(in srgb,var(--led-g) 8%,transparent);stroke:var(--led-g)}
+  .bx-relay{fill:color-mix(in srgb,var(--relay) 12%,transparent);stroke:var(--relay)}
+  .dot{fill:var(--fg)}
+  .dash{stroke-dasharray:5 5;stroke-width:2;fill:none;stroke:var(--muted)}
+  .hdr td,.hdr th{padding:4px 8px;font-size:13.5px}
+  .hdr td:first-child{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+  .hdr tr.use td{background:color-mix(in srgb,var(--sig) 7%,transparent)}
+  .hdr tr.pwr td{background:color-mix(in srgb,var(--v33) 10%,transparent)}
+  .hdr tr.gnd td{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+  @media print{
+    body{background:#fff;padding:0}
+    .card,.svgborder{break-inside:avoid}
+    h2{break-after:avoid}
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Everything connected</h1>
+<p class="sub">ESP32-S3 DevKitC-1 (N16R8) · bench image · relay, lock, keypad, LCD, LDR divider, MPU6050, siren, RGB + single LED</p>
+
+<div class="card ok">
+  <h3>Read this first</h3>
+  <p><strong>Two supplies, one ground.</strong> The board is powered by USB. The relay coil and the siren take <strong>5 V from the external PSU</strong>, never from the board's <code>5V</code> pin. The MPU6050 takes <strong>3.3 V</strong> from the board — never 5 V. The LDR needs no supply at all: it sits between GPIO1 and GND and uses the internal pull-up.</p>
+</div>
+
+<h2>1 · The whole thing in one picture</h2>
+
+<div class="svgborder">
+<svg viewBox="0 0 1280 820" role="img" aria-label="Signal wiring between the ESP32-S3 and every module">
+  <!-- board -->
+  <rect class="box bx-mcu" x="500" y="80" width="260" height="700" rx="18"/>
+  <text class="tb" x="630" y="120" text-anchor="middle">ESP32-S3</text>
+  <text class="ts" x="630" y="142" text-anchor="middle">DevKitC-1 · N16R8</text>
+  <text class="txs" x="630" y="164" text-anchor="middle">native USB on 19/20</text>
+  <rect x="600" y="772" width="60" height="8" rx="3" fill="var(--muted)"/>
+  <text class="txs" x="630" y="800" text-anchor="middle">USB-C</text>
+
+  <!-- ---------- left: keypad ---------- -->
+  <rect class="box bx-mod" x="40" y="110" width="280" height="190" rx="12"/>
+  <text class="tb" x="180" y="150" text-anchor="middle">5 × 4 keypad</text>
+  <text class="ts" x="180" y="174" text-anchor="middle">membrane, 9-wire ribbon</text>
+  <text class="txs" x="180" y="198" text-anchor="middle">rows: 15 16 17 18 8 · cols: 4 5 6 7</text>
+  <path class="wire ribbon" d="M320 220 H500"/>
+  <text class="txs" x="330" y="206">ribbon → J1 pins 4–12</text>
+  <text class="txs" x="330" y="242">GPIO 4 5 6 7 15 16 17 18 8</text>
+
+  <!-- ---------- left: LCD ---------- -->
+  <rect class="box bx-mod" x="40" y="330" width="280" height="80" rx="12"/>
+  <text class="tb" x="180" y="362" text-anchor="middle">16×2 LCD</text>
+  <text class="ts" x="180" y="384" text-anchor="middle">PCF8574 backpack · 0x27</text>
+  <text class="txs" x="180" y="402" text-anchor="middle">SDA / SCL only</text>
+  <path class="wire i2c" d="M500 350 H320"/>
+  <path class="wire i2c" d="M500 380 H320"/>
+  <text class="pin" x="490" y="345" text-anchor="end">9</text>
+  <text class="pin" x="490" y="375" text-anchor="end">10</text>
+  <text class="txs" x="410" y="340">SDA</text>
+  <text class="txs" x="410" y="370">SCL</text>
+
+  <!-- ---------- left: MPU6050 ---------- -->
+  <rect class="box bx-sens" x="40" y="440" width="280" height="90" rx="12"/>
+  <text class="tb" x="180" y="472" text-anchor="middle">MPU6050</text>
+  <text class="ts" x="180" y="494" text-anchor="middle">GY-521 · 0x68 · 3.3 V</text>
+  <text class="txs" x="180" y="514" text-anchor="middle">shares the LCD's I²C bus</text>
+  <path class="wire i2c" d="M450 350 V460 H320"/>
+  <path class="wire i2c" d="M435 380 V490 H320"/>
+  <circle class="dot" cx="450" cy="350" r="4"/>
+  <circle class="dot" cx="435" cy="380" r="4"/>
+
+  <!-- ---------- left: lock sense ---------- -->
+  <rect class="box bx-mod" x="40" y="560" width="280" height="80" rx="12"/>
+  <text class="tb" x="180" y="592" text-anchor="middle">lock micro-switch</text>
+  <text class="ts" x="180" y="614" text-anchor="middle">yellow / blue, dry contact</text>
+  <path class="wire sig" d="M320 600 H500"/>
+  <text class="pin" x="490" y="595" text-anchor="end">11</text>
+  <text class="txs" x="330" y="593">closed = locked</text>
+
+  <!-- ---------- left: siren ---------- -->
+  <rect class="box bx-pwr" x="40" y="660" width="280" height="80" rx="12"/>
+  <text class="tb" x="180" y="692" text-anchor="middle">KY-012 siren</text>
+  <text class="ts" x="180" y="714" text-anchor="middle">active buzzer · 5 V · 85 dB</text>
+  <path class="wire sig" d="M320 700 H500"/>
+  <text class="pin" x="490" y="695" text-anchor="end">12</text>
+  <text class="txs" x="330" y="693">S = enable</text>
+
+  <!-- ---------- right: LDR ---------- -->
+  <rect class="box bx-sens" x="960" y="110" width="280" height="90" rx="12"/>
+  <text class="tb" x="1100" y="142" text-anchor="middle">LDR (2-wire)</text>
+  <text class="ts" x="1100" y="164" text-anchor="middle">internal pull-up · no parts</text>
+  <text class="txs" x="1100" y="184" text-anchor="middle">light = low, dark = high</text>
+  <path class="wire sig" d="M960 155 H780"/>
+  <text class="pin" x="790" y="150">1</text>
+  <text class="txs" x="850" y="145">signal</text>
+
+  <!-- ---------- right: face LED ---------- -->
+  <rect class="box bx-led" x="960" y="250" width="280" height="90" rx="12"/>
+  <text class="tb" x="1100" y="282" text-anchor="middle">face LED</text>
+  <text class="ts" x="1100" y="304" text-anchor="middle">normal LED · base / success</text>
+  <text class="txs" x="1100" y="324" text-anchor="middle">GPIO41 → 220 Ω → LED → GND</text>
+  <path class="wire sig" d="M960 290 H780"/>
+  <text class="pin" x="790" y="285">41</text>
+  <text class="txs" x="850" y="280">signal</text>
+
+  <!-- ---------- right: PIN LED ---------- -->
+  <rect class="box bx-led" x="960" y="360" width="280" height="90" rx="12"/>
+  <text class="tb" x="1100" y="392" text-anchor="middle">PIN LED (RGB)</text>
+  <text class="ts" x="1100" y="414" text-anchor="middle">KY-016 · common cathode → GND</text>
+  <path class="wire wb" d="M960 395 H780"/>
+  <path class="wire wg" d="M960 415 H780"/>
+  <path class="wire wr" d="M960 435 H780"/>
+  <text class="pin" x="790" y="390">40</text>
+  <text class="pin" x="790" y="410">39</text>
+  <text class="pin" x="790" y="430">38</text>
+  <text class="txs" x="850" y="382">B</text>
+  <text class="txs" x="850" y="402">G</text>
+  <text class="txs" x="850" y="422">R</text>
+
+  <!-- ---------- right: UI beep ---------- -->
+  <rect class="box bx-mod" x="960" y="490" width="280" height="80" rx="12"/>
+  <text class="tb" x="1100" y="522" text-anchor="middle">UI beep</text>
+  <text class="ts" x="1100" y="544" text-anchor="middle">small active buzzer, key clicks</text>
+  <path class="wire sig" d="M960 530 H780"/>
+  <text class="pin" x="790" y="525">21</text>
+
+  <!-- ---------- right: relay ---------- -->
+  <rect class="box bx-relay" x="960" y="610" width="280" height="120" rx="12"/>
+  <text class="tb" x="1100" y="642" text-anchor="middle">relay module</text>
+  <text class="ts" x="1100" y="664" text-anchor="middle">control side: VCC · GND · IN</text>
+  <text class="txs" x="1100" y="684" text-anchor="middle">contact side: COM → lock, NO → PSU −</text>
+  <text class="txs" x="1100" y="704" text-anchor="middle">see §4 for the 5 V path</text>
+  <path class="wire sig" d="M960 670 H780"/>
+  <text class="pin" x="790" y="665">47</text>
+  <text class="txs" x="850" y="662">IN (open-drain)</text>
+
+  <!-- legend -->
+  <text class="txs" x="40" y="790">purple = signal · blue = I²C · grey band = keypad ribbon · red/green/blue = PIN RGB channels</text>
+</svg>
+<p class="cap">Signal view only — power and ground are in §3. Pins are drawn in a logical order; the physical header order is in §2.</p>
+</div>
+
+<h2>2 · Physical header map</h2>
+
+<div class="grid">
+  <div class="card">
+    <h3>J1 — left header (top → bottom)</h3>
+    <table class="hdr">
+      <tr><th>Pin</th><th>Used for</th></tr>
+      <tr class="pwr"><td>3V3</td><td>MPU +, LCD + if fitted</td></tr>
+      <tr class="pwr"><td>3V3</td><td>—</td></tr>
+      <tr><td>RST</td><td>—</td></tr>
+      <tr class="use"><td>4</td><td>keypad col 0</td></tr>
+      <tr class="use"><td>5</td><td>keypad col 1</td></tr>
+      <tr class="use"><td>6</td><td>keypad col 2</td></tr>
+      <tr class="use"><td>7</td><td>keypad col 3</td></tr>
+      <tr class="use"><td>15</td><td>keypad row 4 (bottom)</td></tr>
+      <tr class="use"><td>16</td><td>keypad row 3</td></tr>
+      <tr class="use"><td>17</td><td>keypad row 2</td></tr>
+      <tr class="use"><td>18</td><td>keypad row 1</td></tr>
+      <tr class="use"><td>8</td><td>keypad row 0 (top)</td></tr>
+      <tr><td>3</td><td>— (strapping)</td></tr>
+      <tr><td>46</td><td>— (strapping)</td></tr>
+      <tr class="use"><td>9</td><td>I²C SDA — MPU6050 + LCD</td></tr>
+      <tr class="use"><td>10</td><td>I²C SCL — MPU6050 + LCD</td></tr>
+      <tr class="use"><td>11</td><td>lock micro-switch</td></tr>
+      <tr class="use"><td>12</td><td>KY-012 siren</td></tr>
+      <tr><td>13</td><td>free</td></tr>
+      <tr><td>14</td><td>free</td></tr>
+      <tr class="pwr"><td>5V</td><td>not used as a source</td></tr>
+      <tr class="gnd"><td>GND</td><td>the one ground node</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>J3 — right header (top → bottom)</h3>
+    <table class="hdr">
+      <tr><th>Pin</th><th>Used for</th></tr>
+      <tr class="gnd"><td>GND</td><td>—</td></tr>
+      <tr><td>43</td><td>— (UART TX)</td></tr>
+      <tr><td>44</td><td>— (UART RX)</td></tr>
+      <tr class="use"><td>1</td><td>LDR divider (ADC1)</td></tr>
+      <tr><td>2</td><td>free</td></tr>
+      <tr><td>42</td><td>free</td></tr>
+      <tr class="use"><td>41</td><td>face LED</td></tr>
+      <tr class="use"><td>40</td><td>PIN LED B</td></tr>
+      <tr class="use"><td>39</td><td>PIN LED G</td></tr>
+      <tr class="use"><td>38</td><td>PIN LED R</td></tr>
+      <tr><td>37 … 33</td><td>— (PSRAM)</td></tr>
+      <tr class="use"><td>21</td><td>UI beep</td></tr>
+      <tr><td>20</td><td>— (USB D+)</td></tr>
+      <tr><td>19</td><td>— (USB D−)</td></tr>
+      <tr><td>48</td><td>onboard RGB, unused</td></tr>
+      <tr class="use"><td>47</td><td>relay IN (bench)</td></tr>
+      <tr><td>45</td><td>— (strapping)</td></tr>
+      <tr><td>0</td><td>— (boot)</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="card warn">
+  <h3>Why the LEDs sit on 38–41</h3>
+  <p>38–41 are one consecutive run on the right header: the RGB takes 38/39/40 and the face LED sits next to it on 41, so all four LED wires stay together. GPIO39–42 are the external-JTAG pins; the built-in USB-JTAG we actually use is on 19/20, so they behave as normal GPIOs here. <strong>GPIO2 and 42 are now free</strong>.</p>
+</div>
+
+<h2>3 · Power and ground</h2>
+
+<div class="svgborder">
+<svg viewBox="0 0 1120 430" role="img" aria-label="Three supply rails and their consumers">
+  <!-- 5 V rail -->
+  <line class="rail" x1="90" y1="70" x2="1040" y2="70" stroke="var(--v5)"/>
+  <text class="tm" x="90" y="52" fill="var(--v5)">+5 V — external PSU only</text>
+  <line class="wire" x1="300" y1="70" x2="300" y2="112" stroke="var(--v5)"/>
+  <line class="wire" x1="600" y1="70" x2="600" y2="112" stroke="var(--v5)"/>
+  <line class="wire" x1="840" y1="70" x2="840" y2="112" stroke="var(--v5)" stroke-dasharray="4 4"/>
+  <circle class="dot" cx="300" cy="70" r="4"/><circle class="dot" cx="600" cy="70" r="4"/><circle class="dot" cx="840" cy="70" r="4"/>
+  <rect class="box bx-relay" x="210" y="112" width="180" height="62" rx="10"/>
+  <text class="t" x="300" y="138" text-anchor="middle">relay VCC</text>
+  <text class="txs" x="300" y="158" text-anchor="middle">coil ≈70 mA</text>
+  <rect class="box bx-pwr" x="510" y="112" width="180" height="62" rx="10"/>
+  <text class="t" x="600" y="138" text-anchor="middle">KY-012 +</text>
+  <text class="txs" x="600" y="158" text-anchor="middle">siren, 30 mA</text>
+  <rect class="box" x="750" y="112" width="180" height="62" rx="10" fill="none" stroke="var(--v5)" stroke-dasharray="5 4"/>
+  <text class="t" x="840" y="138" text-anchor="middle">face LED (optional)</text>
+  <text class="txs" x="840" y="158" text-anchor="middle">5 V → 220 Ω → LED → GPIO41</text>
+
+  <!-- 3V3 rail -->
+  <line class="rail" x1="90" y1="215" x2="1040" y2="215" stroke="var(--v33)"/>
+  <text class="tm" x="90" y="197" fill="var(--v33)">+3.3 V — board pin</text>
+  <line class="wire" x1="300" y1="215" x2="300" y2="257" stroke="var(--v33)"/>
+  <line class="wire" x1="600" y1="215" x2="600" y2="257" stroke="var(--v33)"/>
+  <circle class="dot" cx="300" cy="215" r="4"/><circle class="dot" cx="600" cy="215" r="4"/>
+  <rect class="box bx-sens" x="210" y="257" width="180" height="62" rx="10"/>
+  <text class="t" x="300" y="283" text-anchor="middle">MPU6050 VCC</text>
+  <text class="txs" x="300" y="303" text-anchor="middle">never 5 V</text>
+  <rect class="box bx-mod" x="510" y="257" width="180" height="62" rx="10"/>
+  <text class="t" x="600" y="283" text-anchor="middle">LCD VCC (if fitted)</text>
+  <text class="txs" x="600" y="303" text-anchor="middle">3.3 V keeps the bus safe</text>
+
+  <!-- GND rail -->
+  <line class="rail" x1="90" y1="380" x2="1040" y2="380" stroke="var(--neg)"/>
+  <text class="tm" x="90" y="362" fill="var(--neg)">GND — one node, everything joins here</text>
+  <text class="txs" x="90" y="412">board GND · PSU − · relay GND · LDR GND · MPU GND · siren − · UI beep − · both LED cathodes</text>
+</svg>
+<p class="cap">3.3 V comes from the board because both sensors put their supply on a pin the ESP32 reads. 5 V comes from the PSU because the board's <code>5V</code> pin is not a reliable source on this build.</p>
+</div>
+
+<div class="card bad">
+  <h3>The two mistakes that kill pins</h3>
+  <table>
+    <tr><th>Mistake</th><th>What breaks</th></tr>
+    <tr><td>LDR leg on 5 V</td><td>The other leg is the ADC pin; with the LDR dark the pin sits near 5 V, and the S3 is not 5 V tolerant.</td></tr>
+    <tr><td>MPU6050 on 5 V</td><td>The GY-521 pulls SDA/SCL up to VCC. 5 V on GPIO9/10, and on the LCD backpack too.</td></tr>
+  </table>
+</div>
+
+<h2>4 · Module by module</h2>
+
+<div class="grid">
+  <div class="card">
+    <h3>LDR (2-wire, direct)</h3>
+    <table>
+      <tr><th>Wire</th><th>Connect to</th></tr>
+      <tr><td>LDR leg 1</td><td><code>GPIO1</code> (ADC1_CH0, <code>INPUT_PULLUP</code>)</td></tr>
+      <tr><td>LDR leg 2</td><td>GND</td></tr>
+    </table>
+    <p class="cap">No resistor and no 3.3 V: the internal ~45 kΩ pull-up is the other leg. Light pulls the raw value down, so a dark closed box reads high. Calibrate with menu <code>C</code> and set <code>BOARD_LDR_THRESHOLD</code> to the midpoint. If the two readings are too close, fit a 10 kΩ divider and set <code>BOARD_LDR_USE_PULLUP</code> to 0.</p>
+  </div>
+
+  <div class="card">
+    <h3>MPU6050 / GY-521</h3>
+    <table>
+      <tr><th>Module pin</th><th>Connect to</th></tr>
+      <tr><td><code>VCC</code></td><td><strong>3V3</strong></td></tr>
+      <tr><td><code>GND</code></td><td>GND</td></tr>
+      <tr><td><code>SCL</code></td><td><code>GPIO10</code></td></tr>
+      <tr><td><code>SDA</code></td><td><code>GPIO9</code></td></tr>
+      <tr><td><code>AD0</code></td><td>GND → address <code>0x68</code></td></tr>
+      <tr><td><code>INT</code>, <code>XDA</code>, <code>XCL</code></td><td>not connected</td></tr>
+    </table>
+    <p class="cap">Mount it rigidly to the box, not to a loose board — the tilt threshold is only meaningful if the sensor cannot wobble.</p>
+  </div>
+
+  <div class="card">
+    <h3>KY-012 siren</h3>
+    <table>
+      <tr><th>Module pin</th><th>Connect to</th></tr>
+      <tr><td><code>S</code></td><td><code>GPIO12</code></td></tr>
+      <tr><td><code>+</code> / middle</td><td>PSU +5 V</td></tr>
+      <tr><td><code>−</code> / GND</td><td>GND</td></tr>
+    </table>
+    <p class="cap">Active buzzer: it has its own 2.5 kHz oscillator, so <code>S</code> is a plain enable. No transistor needed — the 30 mA comes from <code>+</code>, not from the pin.</p>
+  </div>
+
+  <div class="card">
+    <h3>PIN LED — KY-016 RGB</h3>
+    <table>
+      <tr><th>Module pin</th><th>Connect to</th></tr>
+      <tr><td><code>R</code></td><td><code>GPIO38</code></td></tr>
+      <tr><td><code>G</code></td><td><code>GPIO39</code></td></tr>
+      <tr><td><code>B</code></td><td><code>GPIO40</code></td></tr>
+      <tr><td><code>−</code> (cathode)</td><td>GND</td></tr>
+    </table>
+    <p class="cap">Common cathode. Most boards carry their own resistors; if yours are bare LEDs, add 180 Ω red and 100 Ω green/blue. Green/blue are dim at 3.3 V — that is the LED, not the code.</p>
+  </div>
+
+  <div class="card">
+    <h3>Face LED — normal 2-pin</h3>
+    <table>
+      <tr><th>Option</th><th>Wiring</th><th>Code</th></tr>
+      <tr><td>3.3 V (default)</td><td>GPIO41 → 220 Ω → LED → GND</td><td><code>ACTIVE_LOW 0</code></td></tr>
+      <tr><td>5 V</td><td>5 V → 220 Ω → LED → GPIO41</td><td><code>ACTIVE_LOW 1</code></td></tr>
+    </table>
+    <p class="cap">Base = steady on when the camera verdict is fresh; success = three quick flashes; no verdict = off; stale = one short blink per second.</p>
+  </div>
+
+  <div class="card">
+    <h3>What may share the 5 V rail</h3>
+    <table>
+      <tr><th>Load</th><th>5 V?</th><th>Why</th></tr>
+      <tr><td>relay VCC</td><td>yes</td><td>already is</td></tr>
+      <tr><td>KY-012 siren +</td><td>yes</td><td>already is</td></tr>
+      <tr><td>face LED</td><td>yes, sinking</td><td>the GPIO only sinks; no 5 V on the pin</td></tr>
+      <tr><td>PIN RGB (KY-016)</td><td><strong>no</strong></td><td>common cathode; the GPIO cannot source 5 V</td></tr>
+      <tr><td>LDR</td><td><strong>no</strong></td><td>referenced to GND through the internal pull-up</td></tr>
+      <tr><td>MPU6050</td><td><strong>no</strong></td><td>I²C pull-ups follow VCC</td></tr>
+    </table>
+    <p class="cap">Same PSU wire, same ground node — but only the loads. The sensors stay on 3.3 V.</p>
+  </div>
+
+  <div class="card">
+    <h3>Relay module</h3>
+    <table>
+      <tr><th>Terminal</th><th>Connect to</th></tr>
+      <tr><td><code>VCC</code></td><td>PSU +5 V</td></tr>
+      <tr><td><code>GND</code></td><td>GND</td></tr>
+      <tr><td><code>IN</code></td><td><code>GPIO47</code> (open-drain)</td></tr>
+      <tr><td><code>COM</code></td><td>lock black</td></tr>
+      <tr><td><code>NO</code></td><td>PSU −</td></tr>
+      <tr><td><code>NC</code></td><td>nothing</td></tr>
+    </table>
+    <p class="cap">COM + NO only, so a power loss leaves the box locked. The contact side is a dry switch, not a ground.</p>
+  </div>
+
+  <div class="card">
+    <h3>XG-07E lock</h3>
+    <table>
+      <tr><th>Wire</th><th>Connect to</th></tr>
+      <tr><td><span class="sw r"></span>red</td><td>PSU +5 V</td></tr>
+      <tr><td><span class="sw b"></span>black</td><td>relay COM</td></tr>
+      <tr><td><span class="sw o"></span>yellow</td><td><code>GPIO11</code></td></tr>
+      <tr><td><span class="sw u"></span>blue</td><td>GND</td></tr>
+    </table>
+    <p class="cap">1N4007 across red/black, band to +5 V. Pulse <code>P</code> / <code>A</code>, never menu <code>4</code> with this lock.</p>
+  </div>
+
+  <div class="card">
+    <h3>Keypad ribbon → J1</h3>
+    <table>
+      <tr><th>Keypad pin</th><th>GPIO</th><th>Is</th></tr>
+      <tr><td>1</td><td><code>4</code></td><td>column 0</td></tr>
+      <tr><td>2</td><td><code>5</code></td><td>column 1</td></tr>
+      <tr><td>3</td><td><code>6</code></td><td>column 2</td></tr>
+      <tr><td>4</td><td><code>7</code></td><td>column 3</td></tr>
+      <tr><td>5</td><td><code>15</code></td><td>row 4, bottom</td></tr>
+      <tr><td>6</td><td><code>16</code></td><td>row 3</td></tr>
+      <tr><td>7</td><td><code>17</code></td><td>row 2</td></tr>
+      <tr><td>8</td><td><code>18</code></td><td>row 1</td></tr>
+      <tr><td>9</td><td><code>8</code></td><td>row 0, top</td></tr>
+    </table>
+    <p class="cap">The ribbon is one group, so it lands on the consecutive J1 run 4–12. If the keys come out scrambled, swap the row order in <code>testbench_pins.h</code>.</p>
+  </div>
+
+  <div class="card">
+    <h3>LCD backpack (optional)</h3>
+    <table>
+      <tr><th>Module pin</th><th>Connect to</th></tr>
+      <tr><td><code>VCC</code></td><td>3V3 (keeps the bus in spec)</td></tr>
+      <tr><td><code>GND</code></td><td>GND</td></tr>
+      <tr><td><code>SDA</code></td><td><code>GPIO9</code></td></tr>
+      <tr><td><code>SCL</code></td><td><code>GPIO10</code></td></tr>
+    </table>
+    <p class="cap">Address <code>0x27</code>, shares the bus with the MPU6050 at <code>0x68</code>. The bench code already handles both.</p>
+  </div>
+</div>
+
+<h2>5 · Power-up order</h2>
+
+<div class="grid">
+  <div class="card ok">
+    <h3>Before the first boot</h3>
+    <ol>
+      <li>Unplug everything. Check there is no wire between 5 V and any ESP32 pin.</li>
+      <li>Tie <strong>PSU −, relay GND, ESP32 GND, every module GND</strong> together.</li>
+      <li>Power the sensors from <strong>3V3</strong>, the relay and siren from the <strong>PSU +5 V</strong>.</li>
+      <li>Set the relay's <code>IN</code> wiring aside until the board boots and the LEDs cycle.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>Then, in order</h3>
+    <ol>
+      <li>Boot: the PIN RGB runs R → G → B → white and the face LED blinks. Wrong colour = wrong channel.</li>
+      <li><code>1</code>: I²C scan shows <code>0x27</code> (LCD) and <code>0x68</code> (MPU).</li>
+      <li><code>C</code>: open and close the lid, read min/max, set the LDR threshold.</li>
+      <li><code>G</code>: close the lid, wait for <code>armed=1</code>, tilt the box → siren.</li>
+      <li><code>V</code>: silence. <code>T</code>: 3 s siren check.</li>
+      <li><code>N</code>: face LED comes on → type the PIN → PIN LED green → bolt opens.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="card warn">
+  <h3>Do not</h3>
+  <ul>
+    <li>Tie the LDR's free leg to 5 V (it goes to GND), or power the MPU6050 from 5 V.</li>
+    <li>Power the relay coil, the lock or the siren from the board's <code>5V</code> pin.</li>
+    <li>Omit the common ground between the PSU and the board.</li>
+    <li>Use the relay's <code>NC</code> contact.</li>
+    <li>Use GPIO19/20 (USB), 26–37 (flash/PSRAM), 43/44 (console).</li>
+  </ul>
+</div>
+
+<p class="cap">Bench image only. Production keeps the relay on <code>GPIO18</code> and has no keypad, LDR, IMU or lock sensor. Pin source of truth: <code>firmware/include/board_pins.h</code>.</p>
+
+</main>
+</body>
+</html>

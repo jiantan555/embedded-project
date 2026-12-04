@@ -1095,9 +1095,7 @@ compare : constant-time XOR fold</div>
         <h3>Wiring that finally worked</h3>
         <div class="codeblk" style="margin-top:2mm">PSU +5V ──┬── relay VCC
           └── lock red
-PSU −    ──┬── relay GND
-           ├── ESP32 GND
-           └── relay NO
+PSU − ── relay GND = ESP32 GND = relay NO
 relay COM ── lock black
 relay IN  ── GPIO47  <span class="cm">(open-drain)</span>
 lock yellow ── GPIO11 <span class="cm">(closed = locked)</span>
@@ -1136,7 +1134,14 @@ lock blue   ── PSU −
       </div>
     </div>
 
-    <div class="g3" style="margin-top:4.5mm">
+    <div class="strip" style="margin-top:3mm">
+      <div class="it"><div class="l">Lid LDR</div><div class="v">GPIO 1 · ADC1, open/closed</div></div>
+      <div class="it"><div class="l">MPU6050 theft</div><div class="v">GPIO 9 / 10 · tilt + shock</div></div>
+      <div class="it"><div class="l">Alarm siren</div><div class="v">GPIO 12 · 5 V, sound only</div></div>
+      <div class="it"><div class="l">Status LEDs</div><div class="v">PIN 38–40 · face 41</div></div>
+    </div>
+
+    <div class="g3" style="margin-top:3mm">
       <div class="card tint">
         <h3>Safe boot, in order</h3>
         <p class="tiny" style="margin:0">Relay pin set to inactive <b>before</b> Wi-Fi, storage or protocol start —
@@ -1155,7 +1160,7 @@ lock blue   ── PSU −
       </div>
     </div>
   </div>
-  <div class="foot"><span>Sources: <span class="mono">firmware/src/main.cpp · protocol.cpp · web_server.cpp</span></span><span class="mono">docs/bench-lock-session.md §3–4</span></div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/main.cpp · protocol.cpp · web_server.cpp · sensors.cpp</span></span><span class="mono">docs/bench-lock-session.md §3–4 · sensors-plan.md</span></div>
 </section>
 
 <!-- ============================ 15 ============================ -->

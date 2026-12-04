@@ -63,6 +63,6 @@
 #define TB_LCD_SDA 9
 #define TB_LCD_SCL 10
 
-// Optional external status LED. The S3 DevKitC-1 has an addressable RGB LED
-// on GPIO48, which is not driven here; wire a plain LED to GPIO2 or ignore.
-#define TB_STATUS_LED 2
+// GPIO2 is no longer a plain status LED: it is the blue channel of the PIN
+// state RGB LED (see board_pins.h). The DevKitC-1's addressable LED on
+// GPIO48 is still not driven.

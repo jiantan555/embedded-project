@@ -102,6 +102,20 @@ node scripts/build_web_assets.mjs --check
 การต่อวงจรต้องทดสอบ relay polarity, safe boot, แหล่งจ่าย solenoid แยก,
 flyback diode และ power-loss ระหว่างช่วงปลดล็อก
 
+### เซ็นเซอร์ฝาและกันขโมย (บอร์ด S3)
+
+- LDR แบบ 2 ขา → GPIO1 (ADC1) + GND ใช้ pull-up ภายใน (ไม่ต้องใช้ตัวต้านทาน),
+  MPU6050 → SDA 9 / SCL 10 (0x68), siren → GPIO12, PIN RGB 38/39/40,
+  ไฟสถานะใบหน้า LED เดี่ยว 41
+- แผนผังการต่อทั้งหมด: `docs/sensor-wiring.html`
+- testbench menu: `C` ฝา/แสง, `G` gyro, `T` ทดสอบไซเรน, `V` ปิดเสียง/ล้าง alarm
+- คาลิเบรต LDR ด้วย `C` (เปิด/ปิดฝาให้ครบ) แล้วตั้ง `BOARD_LDR_THRESHOLD`
+  ให้อยู่กลางช่วง min/max; ถ้าค่าสองฝั่งชิดกันเกินไป ให้ใส่ 10k เป็น divider
+  แล้วตั้ง `BOARD_LDR_USE_PULLUP` เป็น 0
+- ผลทดสอบบนเบนช์ (ค่าที่อ่านได้จริง) และกับดักเรื่อง pull-up อยู่ที่
+  `docs/sensors-plan.md` §6; ค่า 400 ในโค้ดเป็นค่าชั่วคราวสำหรับใช้ finger
+  ต้องคาลิเบรตใหม่เมื่อประกอบกล่องจริง
+
 ## 8. HTTPS สำหรับหน้าโทรศัพท์
 
 หน้าเว็บที่ใช้กล้อง (`/camera` ของ Next.js) ต้องเปิดผ่าน HTTPS:

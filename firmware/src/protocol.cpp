@@ -112,7 +112,7 @@ int Protocol::httpGet(const String &url, String &response) {
   return code;
 }
 
-int Protocol::httpPostJson(const String &url, const String &body) {
+int Protocol::httpPostJson(const String &url, const String &body, uint32_t timeout_ms) {
   if (url.startsWith("https://")) {
     WiFiClientSecure client;
     configureRelayTls(client);
@@ -120,7 +120,7 @@ int Protocol::httpPostJson(const String &url, const String &body) {
     if (!http.begin(client, url)) {
       return -1;
     }
-    http.setTimeout(HTTP_TIMEOUT_MS);
+    http.setTimeout(timeout_ms);
     http.addHeader("Content-Type", "application/json");
     http.addHeader("X-Device-Token", DEVICE_TOKEN);
     const int code = http.POST(body);
@@ -133,12 +133,21 @@ int Protocol::httpPostJson(const String &url, const String &body) {
   if (!http.begin(client, url)) {
     return -1;
   }
-  http.setTimeout(HTTP_TIMEOUT_MS);
+  http.setTimeout(timeout_ms);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", DEVICE_TOKEN);
   const int code = http.POST(body);
   http.end();
   return code;
+}
+
+bool Protocol::postTelemetry(const String &json) {
+  if (WiFi.status() != WL_CONNECTED) {
+    return false;
+  }
+  const String url = relayBaseUrl() + "/api/v1/devices/" + BOX_ID + "/telemetry";
+  const int code = httpPostJson(url, json, 5000);
+  return code >= 200 && code < 300;
 }
 
 void Protocol::poll() {
