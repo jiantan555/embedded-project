@@ -19,8 +19,8 @@ const STYLE = String.raw`
 const diagrams = [
   {
     name: "firmware-prod",
-    title: "Production firmware",
-    lede: "The image that runs in the box. The relay is forced inactive before anything else, the sensor task starts before Wi-Fi, and the long-poll loop never stops the actuation cutoff. The theft alarm is a parallel region, not a mode.",
+    title: "Headless firmware",
+    lede: "The headless image: no keypad or LCD, relay on GPIO18. The relay is forced inactive before anything else, the sensor task starts before Wi-Fi, and the long-poll loop never stops the actuation cutoff. The theft alarm is a parallel region, not a mode.",
     note: "Fail-closed points: relay off at boot · actuation clamped 1000–8000 ms · the wheel keeps turning while Wi-Fi is down. The alarm can fire in any state, never drives the relay, and reports a tamper event.",
     sources: "firmware/src/main.cpp · protocol.cpp · sensors.cpp",
     dot: String.raw`digraph prod {${STYLE}
@@ -62,8 +62,8 @@ const diagrams = [
   },
   {
     name: "firmware-testbench",
-    title: "Test bench image",
-    lede: "The ESP32-S3 bench build used for every hardware test. The menu never leaves the relay energised, and live mode is the only mode that can fire the lock from the relay.",
+    title: "Demo image (default)",
+    lede: "The ESP32-S3 demo image, and the default build. The menu never leaves the relay energised, and live mode is the only mode that can fire the lock from the relay.",
     note: "PIN entry verifies against NVS and asks the relay for a fresh face verdict first; test mode is the only place where a pulse can exceed the production clamp. A spent or expired PIN returns the menu to live after four seconds (any key cancels) so the next issue_pin lands; pressing S from live does not re-arm it.",
     sources: "firmware/src/testbench_main.cpp",
     dot: String.raw`digraph tb {${STYLE}
@@ -290,7 +290,7 @@ const html = `<!doctype html>
       <thead><tr><th style="width:34%">Machine</th><th style="width:20%">Owned by</th><th>Hard rule it enforces</th></tr></thead>
       <tbody>
         <tr><td class="k">firmware-prod</td><td>ESP32</td><td>Relay inactive before anything else; actuation clamped; polling never blinds the alarm.</td></tr>
-        <tr><td class="k">firmware-testbench</td><td>ESP32-S3 bench</td><td>Only live mode can fire the lock from the relay; the menu always leaves it off.</td></tr>
+        <tr><td class="k">firmware-testbench</td><td>ESP32-S3 demo</td><td>Only live mode can fire the lock from the relay; the menu always leaves it off.</td></tr>
         <tr><td class="k">pin-lifecycle</td><td>ESP32 NVS</td><td>One salted hash, single use, board-side lockout; the relay stores nothing.</td></tr>
         <tr><td class="k">alarm</td><td>sensor task</td><td>Arm only after 10 s quiet; an unlock excuses the lid; the siren never drives the relay.</td></tr>
         <tr><td class="k">camera-page</td><td>browser</td><td>Off until a PIN entry; verdict expires in 10 s; a closed tab cannot leave a yes.</td></tr>

@@ -60,7 +60,7 @@
       <thead><tr><th style="width:34%">Machine</th><th style="width:20%">Owned by</th><th>Hard rule it enforces</th></tr></thead>
       <tbody>
         <tr><td class="k">firmware-prod</td><td>ESP32</td><td>Relay inactive before anything else; actuation clamped; polling never blinds the alarm.</td></tr>
-        <tr><td class="k">firmware-testbench</td><td>ESP32-S3 bench</td><td>Only live mode can fire the lock from the relay; the menu always leaves it off.</td></tr>
+        <tr><td class="k">firmware-testbench</td><td>ESP32-S3 demo</td><td>Only live mode can fire the lock from the relay; the menu always leaves it off.</td></tr>
         <tr><td class="k">pin-lifecycle</td><td>ESP32 NVS</td><td>One salted hash, single use, board-side lockout; the relay stores nothing.</td></tr>
         <tr><td class="k">alarm</td><td>sensor task</td><td>Arm only after 10 s quiet; an unlock excuses the lid; the siren never drives the relay.</td></tr>
         <tr><td class="k">camera-page</td><td>browser</td><td>Off until a PIN entry; verdict expires in 10 s; a closed tab cannot leave a yes.</td></tr>
@@ -77,8 +77,8 @@
 <section class="s">
   <div class="top"><span class="sec">Finite state machines</span><span class="no">02 / 08</span></div>
   <div class="body">
-    <h2>Production firmware</h2>
-    <p class="lede">The image that runs in the box. The relay is forced inactive before anything else, the sensor task starts before Wi-Fi, and the long-poll loop never stops the actuation cutoff. The theft alarm is a parallel region, not a mode.</p>
+    <h2>Headless firmware</h2>
+    <p class="lede">The headless image: no keypad or LCD, relay on GPIO18. The relay is forced inactive before anything else, the sensor task starts before Wi-Fi, and the long-poll loop never stops the actuation cutoff. The theft alarm is a parallel region, not a mode.</p>
     <div class="dgm"><svg width="1444pt" height="365pt"
  viewBox="0.00 0.00 1444.00 365.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 354.53)">
@@ -314,8 +314,8 @@
 <section class="s">
   <div class="top"><span class="sec">Finite state machines</span><span class="no">03 / 08</span></div>
   <div class="body">
-    <h2>Test bench image</h2>
-    <p class="lede">The ESP32-S3 bench build used for every hardware test. The menu never leaves the relay energised, and live mode is the only mode that can fire the lock from the relay.</p>
+    <h2>Demo image (default)</h2>
+    <p class="lede">The ESP32-S3 demo image, and the default build. The menu never leaves the relay energised, and live mode is the only mode that can fire the lock from the relay.</p>
     <div class="dgm"><svg width="638pt" height="392pt"
  viewBox="0.00 0.00 638.00 392.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 381.51)">

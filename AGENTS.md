@@ -20,7 +20,9 @@ The Node relay is the central API hub. It authenticates a device adapter,
 queues commands, receives acknowledgements and telemetry, and exposes
 owner/admin APIs. The adapter may be an ESP32 or another service; the hub does
 not depend on its internal implementation. Next.js is the owner dashboard and
-browser terminal layer.
+browser terminal layer. This is a demo project, not a shipped product: the
+default firmware build is the keypad/LCD menu image used for every hardware
+test.
 
 ## Non-negotiable invariants
 
@@ -80,7 +82,7 @@ node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 
 google-chrome --headless=new --print-to-pdf=/tmp/overview.pdf docs/project-overview.html
 pdfinfo /tmp/overview.pdf | grep Pages
 
-# Firmware
+# Firmware (default = demo menu image on the ESP32-S3; -e esp32s3 = headless)
 node scripts/build_web_assets.mjs
 pio run -d firmware
 pio run -d firmware -t upload
@@ -121,11 +123,13 @@ is the only normal 429. Device and admin authentication must remain protected.
 - [ ] ESP32 static host remains GET-only and serves no admin/image/write route.
 - [ ] `firmware/src/web_assets.h` is regenerated after web asset changes.
 
-## Bench test image
+## Default firmware (demo image)
 
-`firmware/src/testbench_main.cpp` (`pio run -d firmware -e testbench`, ESP32-S3
-N16R8, native USB on `/dev/ttyACM0`) is bench-only and never part of the
-production image. It must never print a PIN.
+`firmware/src/testbench_main.cpp` is what `pio run -d firmware` builds: the
+menu, keypad, LCD, live protocol mode and lock feedback on the ESP32-S3 N16R8
+(`[env:testbench]`, native USB on `/dev/ttyACM0`). Because this is a demo, the
+bench flow is the default image; the headless variants are `-e esp32s3` and
+`-e esp32doit-devkit-v1`. The firmware must never print a PIN.
 
 - Keypad ribbon: consecutive J1 pins 4–12 = GPIO4/5/6/7/15/16/17/18/8; the row
   wires run bottom-to-top, so logical rows are GPIO8/18/17/16/15.

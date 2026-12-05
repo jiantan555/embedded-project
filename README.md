@@ -47,6 +47,10 @@ telemetry และ ack เหมือน flow ของบอร์ดจร�
 
 ## Firmware
 
+`pio run -d firmware` build testbench image เป็นค่าเริ่มต้น (เมนู + keypad +
+LCD + live mode บน ESP32-S3 N16R8) เพราะโปรเจกต์นี้เป็น demo; headless image
+ใช้ `-e esp32s3` หรือ `-e esp32doit-devkit-v1`
+
 ```powershell
 node scripts/build_web_assets.mjs
 pio run -d firmware

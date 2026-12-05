@@ -22,7 +22,7 @@ leg.
 
 Everything below is implemented in `firmware/include/board_pins.h`,
 `firmware/src/sensors.h` and `firmware/src/sensors.cpp`, and wired into both
-`testbench_main.cpp` (bench image) and `main.cpp` (production image).
+`testbench_main.cpp` (default demo image) and `main.cpp` (headless image).
 
 ## 1. Pin map
 
@@ -44,8 +44,8 @@ Everything below is implemented in `firmware/include/board_pins.h`,
 
 | Use | GPIO |
 |---|---|
-| Relay (bench / production) | 47 / 18 |
-| Lock sense (bench only) | 11 |
+| Relay (demo / headless) | 47 / 18 |
+| Lock sense (demo only) | 11 |
 | Keypad columns | 4, 5, 6, 7 |
 | Keypad rows | 8, 18, 17, 16, 15 |
 | UI beep | 21 |
@@ -164,8 +164,9 @@ type.
 Two decisions worth knowing:
 
 1. **Sampling runs in its own FreeRTOS task (50 Hz, core 1).** The command
-   long-poll blocks the Arduino loop for up to 20 s; an alarm that only works
-   between polls is not an alarm. The task owns the LDR, the IMU, the siren
+   long-poll blocks the Arduino loop for up to 20 s in the headless image (1 s
+   in the demo live mode); an alarm that only works between polls is not an
+   alarm. The task owns the LDR, the IMU, the siren
    and the LEDs; it never touches the relay, the PIN store or the protocol.
 2. **The I2C bus is shared with the LCD**, so every `Wire` user takes
    `Sensors::i2cLock()` for the whole transaction. A skipped LCD frame is
@@ -255,7 +256,8 @@ Only the boot blink was exercised — the steady "base" and three-flash
   relay-side alarm acknowledgement are not implemented; a `clear_alarm`
   command would be the natural next step.
 - **Reporting still waits for the long-poll.** The alarm is immediate; the
-  dashboard event can be up to 20 s late.
+  dashboard event can be up to 20 s late in the headless image (1 s in the demo
+  live mode).
 - **Unrelated but still open:** the relay's first pulse after idle does not
   actuate (`docs/bench-lock-session.md` §8.8). Fix the contact before judging
   any unlock-path work.

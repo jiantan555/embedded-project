@@ -84,6 +84,11 @@ Telemetry ต้องเป็นข้อมูล PIN-free เช่น `upti
 
 ## 7. Firmware
 
+โปรเจกต์นี้เป็น demo: `pio run -d firmware` build **testbench image** เป็น
+ค่าเริ่มต้น (เมนู + keypad + LCD + live mode บน ESP32-S3 N16R8, `/dev/ttyACM0`)
+ถ้าต้องการ headless image ให้เติม `-e esp32s3` (S3) หรือ
+`-e esp32doit-devkit-v1` (DevKit V1)
+
 หลังแก้ static terminal:
 
 ```powershell
@@ -117,9 +122,10 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
 - แผนผัง state machine ทั้งระบบ (firmware, PIN, alarm, queue, camera, online):
   `docs/fsm-diagram.html` — แก้ที่ `docs/fsm/*.dot` แล้วรัน
   `node scripts/build_fsm_diagrams.mjs`
-- testbench menu: `C` ฝา/แสง, `G` gyro, `T` ทดสอบไซเรน, `V` ปิดเสียง/ล้าง alarm
-- live mode บนเบนช์ใช้ poll window 1 s (`Protocol::setPollWait(1)`) ทำให้กด `S`
-  ออกได้ภายใน ~1 วินาที; production ยังใช้ 20 s ตาม `POLL_WAIT_S`
+- เมนูของ build เริ่มต้น (testbench): `C` ฝา/แสง, `G` gyro, `T` ทดสอบไซเรน,
+  `V` ปิดเสียง/ล้าง alarm
+- live mode (build เริ่มต้น) ใช้ poll window 1 s (`Protocol::setPollWait(1)`)
+  ทำให้กด `S` ออกได้ภายใน ~1 วินาที; headless image ยังใช้ 20 s ตาม `POLL_WAIT_S`
 - PIN ที่ถูกใช้หรือหมดอายุจะทำให้เบนช์กลับเข้า live เองใน 4 วินาที
   (`[menu] auto-live: waiting for the next PIN`) เพื่อรับ PIN ใหม่โดยไม่ต้องกด `*`
   กดปุ่มใดก็ได้ภายใน 4 วินาทีเพื่อยกเลิกและอยู่ในเมนูต่อ

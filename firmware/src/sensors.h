@@ -13,7 +13,7 @@
 //   link (offline/live) > idle PIN status (ready/spent/none) > off.
 // Colour is the category, the pattern is the urgency; see applyLeds().
 enum class PinLedState : uint8_t {
-  Off,          // no LED role (production idle before setup)
+  Off,          // no LED role (before setup)
   IdleNoPin,    // menu, no PIN issued
   IdleReady,    // menu, PIN active and fresh
   IdleSpent,    // menu, PIN used or expired: reissue needed

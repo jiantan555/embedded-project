@@ -1,9 +1,9 @@
 #pragma once
 
-// Bench-test wiring for the ESP32-S3 test firmware (N16R8, native USB-JTAG).
+// Demo wiring for the ESP32-S3 demo firmware (N16R8, native USB-JTAG).
 //
-// The production firmware only drives the relay (config.h). These pins are
-// for the bench test firmware and must not be added to the production path.
+// The headless firmware only drives the relay (config.h). These pins are
+// for the demo image and must not be added to the headless path.
 //
 // ESP32-S3 pin policy for this map:
 //   - avoid GPIO19/20 (native USB D-/D+)
@@ -40,7 +40,7 @@
 #define TB_KP_COL_PINS {4, 5, 6, 7}
 
 // Relay moved off GPIO18 because the keypad ribbon owns the J1 4-12 run.
-// Production still uses GPIO18; this is the bench-only relay pin.
+// The headless image keeps GPIO18; this is the demo relay pin.
 #define TB_RELAY_PIN 47
 
 // Active buzzer: the only one on the bench is the alarm siren on GPIO12
@@ -52,7 +52,7 @@
 // XG-07E lock feedback: the yellow/blue pair is a dry micro-switch that is
 // closed when the bolt is extended (locked). Wire yellow -> this GPIO and
 // blue -> GND; the internal pull-up makes locked = LOW, unlocked = HIGH.
-// Bench-only: the production image has no lock sensor.
+// Demo build only: the headless image has no lock sensor.
 #define TB_LOCK_SENSE 11
 #define TB_LOCK_SENSE_LOCKED LOW
 

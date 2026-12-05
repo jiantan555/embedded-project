@@ -1,7 +1,8 @@
-// Bench test firmware for the smart parcel box (ESP32-S3 N16R8).
+// Demo firmware for the smart parcel box (ESP32-S3 N16R8).
 //
-// This is NOT the production firmware. It exists to verify every bench device
-// and firmware subsystem in isolation:
+// This is the default image (`pio run -d firmware`): the project is a demo, so
+// the bench flow is what runs at the box. It exercises every device and
+// firmware subsystem in isolation:
 //   - LCD / I2C bus, 5x4 keypad, active buzzer, relay + solenoid, status LED
 //   - Wi-Fi, SNTP, relay HTTPS reachability and device auth
 //   - Telegram text delivery
@@ -14,7 +15,7 @@
 // masks every digit. Use the PIN delivered by the central relay when you want to
 // type a correct PIN.
 //
-// Build/upload with: pio run -d firmware -e testbench -t upload
+// Build/upload with: pio run -d firmware -t upload
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -529,7 +530,7 @@ void showMenu() {
   Serial.println(" 8 PIN lifecycle self-test (no PIN printed)");
   Serial.println(" 9 PIN lockout self-test");
   Serial.println(" 0 PIN expiry self-test (needs SNTP, 65 s)");
-  Serial.println(" * Live production protocol (long-poll/actuate/ack)");
+  Serial.println(" * Live protocol (long-poll/actuate/ack)");
   Serial.println(" # Static web terminal server");
   Serial.println(" N Type a PIN from Telegram (needs a fresh face on /camera)");
   Serial.println(" U PIN status + NVS probe");
@@ -1160,7 +1161,7 @@ void testWeb() {
 }
 
 void enterLive() {
-  Serial.println("[live] production Protocol mode");
+  Serial.println("[live] Protocol mode (same path as the headless image)");
   if (!wifiConnect(15000)) {
     sensors.setPinState(PinLedState::Offline);
     lcdShow("WiFi failed", "S = menu");
@@ -1174,7 +1175,7 @@ void enterLive() {
   mode = MODE_LIVE;
   sensors.setPinState(PinLedState::Live);
   Serial.println("[live] long-polling; trigger issue/verify/unlock from admin or Telegram");
-  Serial.println("[live] bench poll window 1 s (production keeps 20 s)");
+  Serial.println("[live] poll window 1 s (headless image keeps 20 s)");
   Serial.println("[live] the relay can actuate the solenoid in this mode; S stops (after the poll)");
   lcdShow("Live protocol", "S = stop");
 }
@@ -1474,7 +1475,7 @@ void tickPinEntry() {
       sensors.setPinState(PinLedState::Ok);
       sensors.setFaceState(FaceLedState::Success);
       // Bench-only end-to-end check: a verified PIN drives the lock exactly
-      // like the production unlock path, with the sense trace attached.
+      // like the headless unlock path, with the sense trace attached.
       Serial.println("[pin] PIN OK -> unlocking");
       {
         // Tell the relay the physical lock is opening so the camera page can
@@ -1501,7 +1502,7 @@ void tickPinEntry() {
 }
 
 void tickLive() {
-  // Recover like production does. Without this, a deauth after a beacon loss
+  // Recover like the headless loop does. Without this, a deauth after a beacon loss
   // leaves the radio holding a stale PMK and it never rejoins on its own.
   static bool was_actuating = false;
   static bool link_up = false;
@@ -1557,7 +1558,7 @@ void setup() {
   delay(200);
   Serial.println();
   Serial.println("=== SMARTPARCEL TESTBENCH ===");
-  Serial.println("[warn] bench-only image: tests may revoke/rewrite the NVS PIN");
+  Serial.println("[warn] demo image: tests may revoke/rewrite the NVS PIN");
   Serial.printf("[boot] relay pin=%d inactive_level=%s active_level=%s\n", TB_RELAY_PIN,
                 relayInactiveLevel() == HIGH ? "HIGH" : "LOW",
                 relayActiveLevel() == HIGH ? "HIGH" : "LOW");

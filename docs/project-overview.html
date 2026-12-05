@@ -321,7 +321,7 @@
           <div class="node">
             <div class="cap">Feedback</div>
             <div class="nm">GPIO 11</div>
-            <div class="sub">bench only · closed = locked</div>
+            <div class="sub">demo build · closed = locked</div>
           </div>
         </div>
       </div>
@@ -352,7 +352,7 @@
     <div class="g3" style="margin-top:4.5mm">
       <div class="card tint">
         <h3>Why long-poll, not MQTT</h3>
-        <p class="tiny" style="margin:0">The board needs no inbound port and no broker. A 20 s held GET
+        <p class="tiny" style="margin:0">The board needs no inbound port and no broker. A long held GET
           survives NAT, sleep cycles and cheap access points.</p>
       </div>
       <div class="card tint">
@@ -384,7 +384,7 @@
         <tbody>
           <tr><td class="k">server/index.mjs</td><td>API hub: device auth, command queue, acks, telemetry, PIN→Telegram, admin routes, SQLite state</td><td>~440 lines, built-in <span class="mono">http</span>/<span class="mono">crypto</span>/<span class="mono">sqlite</span> only</td></tr>
           <tr><td class="k">frontend/</td><td>Owner console (5 pages) + courier <span class="mono">/camera</span> page</td><td>Next.js App Router, TS, Lucide icons, <span class="mono">/relay-api</span> proxy</td></tr>
-          <tr><td class="k">firmware/</td><td>Production image, ESP32-S3 image, bench-only testbench image</td><td>PlatformIO envs: <span class="mono">esp32doit-devkit-v1</span>, <span class="mono">esp32s3</span>, <span class="mono">testbench</span></td></tr>
+          <tr><td class="k">firmware/</td><td>Demo image (default) plus headless S3 and classic ESP32 images</td><td>PlatformIO envs: <span class="mono">testbench</span> (default), <span class="mono">esp32s3</span>, <span class="mono">esp32doit-devkit-v1</span></td></tr>
           <tr><td class="k">web/</td><td>Static courier assets, optionally served by the board on :80</td><td>Compiled into <span class="mono">firmware/src/web_assets.h</span> by a script</td></tr>
           <tr><td class="k">scripts/</td><td>Fake board, asset generator, PIN helpers, standalone camera server</td><td>Fake board mirrors the real PIN lifecycle in Node</td></tr>
           <tr><td class="k">docs/</td><td>Runbook, demo script, bench session, lock wiring page</td><td>Behavior changes land here in the same commit</td></tr>
@@ -1089,8 +1089,8 @@ compare : constant-time XOR fold</div>
   <div class="top"><span class="sec">Hardware &amp; bench</span><span class="no">14 / 17</span></div>
   <div class="body">
     <h2>The board, the relay, the bolt</h2>
-    <p class="lede">Production keeps GPIO 18 and no lock sensor. The bench build moves the relay to
-      GPIO 47, adds a keypad and reads the lock’s micro-switch on GPIO 11.</p>
+    <p class="lede">The demo build keeps the relay on GPIO 47, adds a keypad and reads the lock’s
+      micro-switch on GPIO 11. The headless image keeps GPIO 18 and no lock sensor.</p>
 
     <div class="g2" style="margin-top:4mm">
       <div class="card">
@@ -1106,7 +1106,7 @@ lock blue   ── PSU −
         <p class="tiny muted" style="margin:2mm 0 0">One ground node only. <span class="mono">VCC</span> is coil
           power, never a signal; the contact side is a dry switch with no ground.</p>
         <table style="margin-top:2mm">
-          <thead><tr><th>Signal</th><th>Production</th><th>Bench image</th></tr></thead>
+          <thead><tr><th>Signal</th><th>Headless</th><th>Demo image</th></tr></thead>
           <tbody>
             <tr><td>Relay drive</td><td class="k">GPIO 18</td><td class="k">GPIO 47, open-drain</td></tr>
             <tr><td>Lock feedback</td><td>not fitted</td><td class="k">GPIO 11, pull-up</td></tr>
@@ -1130,8 +1130,8 @@ lock blue   ── PSU −
         <div class="card amber">
           <h3>Why the pulse ladder exists</h3>
           <p class="small" style="margin:0">The threshold sits at 1190–1250 ms, so a 1200 ms pulse is a coin flip.
-            Bench mode now sends <b>1400, 1400, then 1800 ms</b> and skips a retry while the bolt has not re-latched.
-            Production has no sensor, so it cannot retry — it clamps and fires once.</p>
+            The demo sends <b>1400, 1400, then 1800 ms</b> and skips a retry until the bolt re-latches.
+            The headless image has no sensor, so it clamps and fires once.</p>
         </div>
       </div>
     </div>
@@ -1162,7 +1162,7 @@ lock blue   ── PSU −
       </div>
     </div>
   </div>
-  <div class="foot"><span>Sources: <span class="mono">firmware/src/main.cpp · protocol.cpp · web_server.cpp · sensors.cpp</span></span><span class="mono">docs/bench-lock-session.md §3–4 · sensors-plan.md</span></div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/testbench_main.cpp · protocol.cpp · web_server.cpp · sensors.cpp</span></span><span class="mono">docs/bench-lock-session.md §3–4 · sensors-plan.md</span></div>
 </section>
 
 <!-- ============================ 15 ============================ -->
@@ -1182,7 +1182,7 @@ lock blue   ── PSU −
         <p class="small" style="margin:1.5mm 0 0">Four bench runs with 1200–1400 ms pulses missed on the first
           activation, and an identical second pulse opened the bolt at ~1180–1210 ms. Stroke time cannot
           explain that — the <span class="mono">NO</span> contact or its terminal is not delivering current.
-          <b>Production has no sense switch, so it cannot retry:</b> the box would silently do nothing and
+          <b>The headless image has no sense switch, so it cannot retry:</b> the box would silently do nothing and
           the courier would blame the PIN.</p>
       </div>
 
@@ -1295,9 +1295,9 @@ npm run dev -- -p 8011</div>
 pio run -d firmware
 pio run -d firmware -t upload
 pio device monitor -b 115200</div>
-          <p class="tiny muted" style="margin:2mm 0 0">Bench image:
-            <span class="mono">pio run -d firmware -e testbench</span> · re-run the asset script whenever
-            <span class="mono">web/</span> changes, or the header check fails.</p>
+          <p class="tiny muted" style="margin:2mm 0 0">Default build is the demo image
+            (<span class="mono">-e testbench</span>); <span class="mono">-e esp32s3</span> builds the headless image.
+            Re-run the asset script whenever <span class="mono">web/</span> changes, or the header check fails.</p>
         </div>
         <div class="card tint">
           <h3>Pre-delivery checks</h3>

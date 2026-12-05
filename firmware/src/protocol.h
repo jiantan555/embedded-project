@@ -12,8 +12,8 @@ class Protocol {
   void begin(PinStore *store);
   void tick();
 
-  // Long-poll window. Production keeps the compile-time 20 s; the bench
-  // shortens it so a keypress is not stranded inside a blocking GET.
+  // Long-poll window. The headless image keeps the compile-time 20 s; the
+  // demo shortens it so a keypress is not stranded inside a blocking GET.
   void setPollWait(uint8_t seconds);
 
   // Best-effort telemetry POST. Never blocks longer than a few seconds and

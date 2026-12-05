@@ -1,3 +1,5 @@
+// Headless image (reference): no keypad or LCD. The demo build is
+// testbench_main.cpp, which is what the default env compiles.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <WiFi.h>

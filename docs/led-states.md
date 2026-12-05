@@ -75,7 +75,7 @@ type.
 | `firmware/src/sensors.h` | `PinLedState`, `FaceLedState` |
 | `firmware/src/sensors.cpp` | `applyLeds()`, `setPinState()`, hold/pending logic |
 | `firmware/src/testbench_main.cpp` | menu state refresh, PIN/live/offline transitions |
-| `firmware/src/main.cpp` | production link/actuation/PIN-state driver |
+| `firmware/src/main.cpp` | headless link/actuation/PIN-state driver |
 
 The alarm and the self-test are owned by the sensor task; the sketch only
 requests the PIN/link states. A state is a byte write from the sketch and is

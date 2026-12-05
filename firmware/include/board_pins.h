@@ -1,11 +1,11 @@
 #pragma once
 
-// Board-level peripherals shared by the production image (main.cpp) and the
-// bench image (testbench_main.cpp).
+// Board-level peripherals shared by the headless image (main.cpp) and the
+// demo image (testbench_main.cpp, the default build).
 //
-// Bench-only devices (keypad, LCD, lock sense, UI beep) live in
-// testbench_pins.h; the relay pin lives in config.h because production and
-// bench disagree about it.
+// Demo-only devices (keypad, LCD, lock sense, UI beep) live in
+// testbench_pins.h; the relay pin lives in config.h because the two builds
+// disagree about it.
 //
 // ESP32-S3 DevKitC-1 (N16R8, native USB) pin policy:
 //   GPIO19/20    native USB D-/D+            never reuse

@@ -69,7 +69,7 @@
 <main>
 
 <h1>Bench lock wiring — SARY XG-07E</h1>
-<p class="sub">5 V lock with feedback · relay module on <code>GPIO47</code> · ESP32-S3 testbench image</p>
+<p class="sub">5 V lock with feedback · relay module on <code>GPIO47</code> · ESP32-S3 demo image</p>
 
 <h2>1 · Which ground? There is only one</h2>
 
@@ -187,7 +187,7 @@
 
   <rect class="box bx-mcu" x="640" y="70" width="240" height="210" rx="12"/>
   <text class="tb" x="760" y="102" text-anchor="middle">ESP32-S3</text>
-  <text class="ts" x="760" y="124" text-anchor="middle">testbench image</text>
+  <text class="ts" x="760" y="124" text-anchor="middle">demo image</text>
   <text class="t" x="660" y="206">GND</text>
   <text class="t" x="660" y="276">GPIO47</text>
 
@@ -335,7 +335,7 @@
   <p>The board has two USB-C sockets. The <strong>UART</strong> one carries only the ROM bootloader text; the app's <code>Serial</code> goes out the <strong>USB</strong> (native) socket. If you see <code>ESP-ROM:...</code> and then silence, the cable is in the wrong socket.</p>
 </div>
 
-<p class="cap">Bench only. The production image drives the relay on <code>GPIO18</code>; <code>GPIO47</code> and the lock sense exist only in the testbench build.</p>
+<p class="cap">Demo only. The headless image drives the relay on <code>GPIO18</code>; <code>GPIO47</code> and the lock sense exist only in the demo build.</p>
 
 </main>
 </body>

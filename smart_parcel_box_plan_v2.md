@@ -111,7 +111,8 @@ Ack:
 - Lid state comes from an LDR on ADC1; theft detection from an MPU6050 on I2C;
   a dedicated 5 V siren, an RGB PIN LED and a single face LED report alarm,
   PIN and face state.
-  Sampling runs in its own task so the 20 s long-poll cannot blind the alarm.
+  Sampling runs in its own task so the long-poll (1 s in the demo live mode,
+  20 s headless) cannot blind the alarm.
 - The alarm reports `door_open` and a `tamper` event; it never energises the
   relay. Pin map and test steps: `docs/sensors-plan.md`.
 - PIN delivery is centralized: the board posts a transient authenticated
@@ -138,7 +139,7 @@ cd frontend && npm install && npm run dev
 ```text
 server/index.mjs       Node API Hub
 frontend/              Next.js dashboard
-firmware/              ESP32 production and testbench images
+firmware/              ESP32 demo (default) and headless images
 web/                   Courier terminal assets
 scripts/*.mjs          Node fake board and asset generator
 docs/                  Operations and demo documentation
@@ -146,7 +147,7 @@ docs/                  Operations and demo documentation
 
 ## 10. Definition of done
 
-- Node API Hub starts on port 8001 and health returns `ok`.
+- Node API Hub starts on port 8012 and health returns `ok`.
 - Next.js build/type-check passes.
 - Any device adapter or fake device can poll, receive commands, ack, and post telemetry.
 - Dashboard shows online state, door/lock/PIN state, telemetry, stats, and events.

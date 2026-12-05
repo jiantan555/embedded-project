@@ -1,10 +1,10 @@
 # Bench session — relay + XG-07E lock
 
 Record of the bench bring-up of the relay channel and the lock on the
-ESP32-S3 testbench image. Problems, what was tried, what fixed it, and what
-is still open.
+ESP32-S3 demo image (`[env:testbench]`, now the default build). Problems, what
+was tried, what fixed it, and what is still open.
 
-- **Board:** ESP32-S3 N16R8, `[env:testbench]`, native USB (`303a:1001`) on
+- **Board:** ESP32-S3 N16R8, `[env:testbench]` (default build), native USB (`303a:1001`) on
   `/dev/ttyACM0`.
 - **Relay:** 5 V module, `SRD-05VDC-SL-C` contacts (10 A 250 VAC / 10 A
   30 VDC), active-low input, 3 control pins + 3 screw terminals.
@@ -123,8 +123,8 @@ Other changes:
 **Taken**
 
 1. Bench pulses are **1400, 1400, then 1800 ms**; menu `4` is forbidden while the lock is wired.
-2. The relay is driven **open-drain** in the testbench image.
-3. Lock feedback is **bench-only** (GPIO11); the production image keeps no lock
+2. The relay is driven **open-drain** in the demo image.
+3. Lock feedback is **demo-only** (GPIO11); the headless image keeps no lock
    sensor, so `main.cpp` and the plan are untouched.
 4. `VCC` comes from the external 5 V feed, never the board's `5V` pin.
 5. The power bank / a 2 A supply is the bench source; a USB-C charger with a
@@ -155,7 +155,7 @@ Other changes:
 
 ## 8. 2026-11-30 — PIN unlock end to end, pulse fallback
 
-Bench image `0f6e85e`. LCD still not wired, so every result below is read from
+Demo image `0f6e85e`. LCD still not wired, so every result below is read from
 the serial console; the PIN is never printed.
 
 ### 8.1 What was verified
@@ -191,7 +191,7 @@ has not re-latched.
 |---|---|---|
 | Admin `issue-pin` returned `BOX_OFFLINE`, yet a new PIN still arrived | `enqueueAndWait` gives up after 15 s; the command stays queued and later executes | never retry blindly — check Telegram and the `commands` table |
 | Three `issue_pin` rows queued | six retries, each enqueued before it timed out | each issue overwrites the PIN; only the newest message works |
-| Board never rejoined Wi-Fi | deauth `reason=201/202` leaves a stale PMK | live mode now resets the radio like production |
+| Board never rejoined Wi-Fi | deauth `reason=201/202` leaves a stale PMK | live mode now resets the radio like the headless image |
 | Ack never recorded | the board left live mode (`S`) right after the command | stop live mode only after the ack |
 
 Clearing the queue has to happen with the relay stopped — `persistSoon()`
@@ -213,8 +213,8 @@ one PIN and one Telegram message.
   the board has no usable campus network.
 - Working setup: phone hotspot `TheA52`, laptop `10.45.97.14`, board DHCP
   `10.45.97.194`. `secrets.h` already points at `http://10.45.97.14:8001`.
-- Live mode does not run SNTP, so **PIN expiry is disabled on the bench**.
-  Production syncs time at boot; do not read bench expiry results as real.
+- Live mode does not run SNTP, so **PIN expiry is disabled in the demo live mode**.
+  The headless image syncs time at boot; do not read demo expiry results as real.
 - The hotspot does deauth the ESP32 (`reason=201/202`); the bench reconnect loop
   recovers it, but expect a few seconds of outage after a drop.
 
@@ -224,7 +224,7 @@ one PIN and one Telegram message.
    cycle 10× and count. A fail-secure lock that stays open is a demo risk.
 2. ~~Pulse choice~~ — decided: **1400 twice, then 1800 ms**, because the first relay activation often does not conduct.
 3. **Relay reporting and dedupe** — server change, not done (see 8.3).
-4. **SNTP in live mode** — bench-only gap; worth adding so expiry is testable.
+4. **SNTP in live mode** — gap in the demo image; worth adding so expiry is testable.
 5. **First pulse never actuates.** Three runs (1200, 1200, 1400 ms) missed, and
    the 1800 ms retry then opened the bolt at ~1200 ms — faster than the first
    pulse lasted. That rules out a slow actuator and points at the relay's `NO`
@@ -260,8 +260,8 @@ keys (`4 P A Q D`) now need a second press within 5 s, live mode logs
 The RGB now shows the whole box, not just typing: the priority table and the
 trigger for every state are in [`docs/led-states.md`](led-states.md). The bench
 live loop also uses a **1 s** poll window (`Protocol::setPollWait(1)`), so `S`
-is read within about a second instead of up to twenty; production keeps the
-compile-time 20 s.
+is read within about a second instead of up to twenty; the headless image
+keeps the compile-time 20 s.
 
 A spent or expired PIN no longer needs a manual `*`: when the menu sees the
 PIN go from usable to used/expired it prints `[menu] PIN spent/expired;
@@ -295,7 +295,7 @@ terminal, screw, or the module's contact), which is the same fault that made
 
 - The bench ladder (1400 / 1400 / 1800 ms) hides it, at the cost of roughly 2 s
   of dead time and two coil energises per unlock.
-- **Production has no lock-sense switch**, so it cannot retry. A flaky contact
+- **The headless image has no lock-sense switch**, so it cannot retry. A flaky contact
   means the first unlock silently does nothing — the user presses the PIN again
   and the second one works, which looks like a software bug.
 
