@@ -448,12 +448,12 @@ POST /api/v1/devices/{id}/telemetry
           <li><b>Demo:</b> <span class="mono">WHO_AM_I = 0x68</span> on serial.</li>
         </ul>
       </div>
-      <div class="card amber">
-        <h3>E1 · RTOS multitasking · <span class="warn">1–2 pts</span></h3>
+      <div class="card teal">
+        <h3>E1 · RTOS multitasking · <span class="ok">2 pts</span></h3>
         <ul class="list small">
           <li><b>Counts:</b> ≥3 tasks, reasoned priorities, queues/semaphores/event groups.</li>
-          <li><b>Ours:</b> sensors (prio 2), web (prio 1), loop; I2C mutex. The flags are not a queue.</li>
-          <li><b>To claim 2:</b> move door/tamper events into a FreeRTOS queue.</li>
+          <li><b>Ours:</b> sensor task (prio 2) → 8-entry queue → loop; web task (prio 1); I2C mutex.</li>
+          <li><b>Demo:</b> open the lid; serial prints <span class="mono">[door] opened</span> from the queue.</li>
         </ul>
       </div>
       <div class="card amber">
@@ -473,7 +473,7 @@ POST /api/v1/devices/{id}/telemetry
         </ul>
       </div>
     </div>
-    <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 = 6 · E1/E4 partial = 8 · a queue plus node ack would reach 10. We prefer 8 points we can defend to 10 we cannot explain.</p>
+    <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 + E1 = 8 · E4 partial = 9 · E4 complete = 10. We prefer points we can defend to points we cannot explain.</p>
     <p class="takeaway"><b>Takeaway:</b> claim only what you can demo; name the gap before the examiner does.</p>
     <span class="num">17 / 22</span>
   </section>

@@ -37,6 +37,7 @@ hardware measurements.
 | T14 | Tamper | Tilt/shock the box while armed | Siren + `tamper` event + Telegram; relay never fires | pass (bench) |
 | T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | pending |
 | T16 | Cloud mirror | One telemetry update | ThingSpeak row with the mapped fields; PIN never present | pass (live ThingSpeak) |
+| T17 | Sensor event queue | Open/close the lid while live | Serial prints `[door] opened/closed`; event reaches telemetry | rehearse (board in transit) |
 
 ## 3. Quantitative metrics
 

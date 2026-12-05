@@ -64,6 +64,16 @@ class Sensors {
   // bit 0 tilt, bit 1 shock, bit 2 lid forced open.
   uint8_t takeTamperCause();
 
+  // Cross-task event queue. The sensor task produces; the Arduino loop
+  // consumes. A queue is used instead of shared flags so a short event (a lid
+  // that opens and closes between two loop iterations) is not lost.
+  struct Event {
+    enum Type : uint8_t { DoorOpened, DoorClosed, Tamper, AlarmSilenced } type;
+    uint8_t cause = 0;
+    uint32_t ms = 0;
+  };
+  bool pollEvent(Event &event);
+
   // ---- status LEDs -----------------------------------------------------
   void setPinState(PinLedState state);
   void setPinDigits(uint8_t count);
@@ -124,5 +134,6 @@ class Sensors {
   bool buzz_on_ = false;
 
   void *i2c_mutex_ = nullptr;  // SemaphoreHandle_t
+  void *events_ = nullptr;     // QueueHandle_t (sensor task -> loop)
   void *task_ = nullptr;       // TaskHandle_t
 };

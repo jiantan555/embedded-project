@@ -1704,13 +1704,27 @@ void loop() {
   // Deferred work for the lock ISR and the offline telemetry queue.
   pollLockEdge();
   flushTelemetryQueue();
-  // Theft detection runs in its own task; this only reports what it flagged.
-  const uint8_t cause = sensors.takeTamperCause();
-  if (cause) {
-    Serial.printf("[tamper] alarm: %s%s%s\n", (cause & 0x01) ? "tilt " : "",
-                  (cause & 0x02) ? "shock " : "",
-                  (cause & 0x04) ? "lid-forced" : "");
-    reportTelemetry("tamper");
+  // Theft detection runs in its own task and posts events on a FreeRTOS queue;
+  // this is the consumer. Drain it before the mode switch so a short event is
+  // not lost. E1: sensor task (prio 2) -> queue -> loop; I2C mutex shared.
+  Sensors::Event sensor_event;
+  while (sensors.pollEvent(sensor_event)) {
+    if (sensor_event.type == Sensors::Event::Tamper) {
+      Serial.printf("[tamper] alarm: %s%s%s\n",
+                    (sensor_event.cause & 0x01) ? "tilt " : "",
+                    (sensor_event.cause & 0x02) ? "shock " : "",
+                    (sensor_event.cause & 0x04) ? "lid-forced" : "");
+      reportTelemetry("tamper");
+    } else if (sensor_event.type == Sensors::Event::DoorOpened) {
+      Serial.println("[door] opened");
+      reportTelemetry("door_open");
+    } else if (sensor_event.type == Sensors::Event::DoorClosed) {
+      Serial.println("[door] closed");
+      reportTelemetry("door_closed");
+    } else if (sensor_event.type == Sensors::Event::AlarmSilenced) {
+      Serial.println("[alarm] silenced by operator");
+      reportTelemetry("alarm_silenced");
+    }
   }
   switch (mode) {
     case MODE_KEYPAD:

@@ -4,6 +4,8 @@
 
 #include <Wire.h>
 #include <math.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 
 #if BOARD_LDR_USE_PULLUP
 #include <driver/adc.h>
@@ -52,6 +54,9 @@ uint8_t breathe(uint32_t now, uint32_t period, uint8_t lo, uint8_t hi) {
 
 bool Sensors::begin() {
   i2c_mutex_ = xSemaphoreCreateMutex();
+  // Sensor task priority 2 (the alarm must preempt the UI), web task 1, the
+  // Arduino loop 1. Communication is this queue plus the I2C mutex.
+  events_ = xQueueCreate(8, sizeof(Event));
   boot_ms_ = millis();
 
 #if BOARD_LDR_USE_PULLUP
@@ -214,6 +219,12 @@ void Sensors::sample() {
     } else {
       closed_at_ = now;
     }
+    Event event;
+    event.type = open ? Event::DoorOpened : Event::DoorClosed;
+    event.ms = now;
+    if (events_ != nullptr) {
+      xQueueSend(static_cast<QueueHandle_t>(events_), &event, 0);
+    }
   }
 
   // ---- theft detection ----
@@ -312,11 +323,21 @@ void Sensors::sample() {
 }
 
 void Sensors::trigger(uint8_t cause, uint32_t now) {
+  const bool was_alarm = alarm_;
   if (!alarm_) {
     alarm_ = true;
     alarm_start_ms_ = now;
   }
   tamper_cause_ |= cause;
+  if (!was_alarm) {
+    Event event;
+    event.type = Event::Tamper;
+    event.cause = cause;
+    event.ms = now;
+    if (events_ != nullptr) {
+      xQueueSend(static_cast<QueueHandle_t>(events_), &event, 0);
+    }
+  }
 }
 
 void Sensors::writeFaceLed(bool on) {
@@ -451,12 +472,25 @@ void Sensors::silenceAlarm() {
   digitalWrite(BOARD_ALARM_PIN, LOW);
 #endif
   buzz_on_ = false;
+  Event event;
+  event.type = Event::AlarmSilenced;
+  event.ms = millis();
+  if (events_ != nullptr) {
+    xQueueSend(static_cast<QueueHandle_t>(events_), &event, 0);
+  }
 }
 
 uint8_t Sensors::takeTamperCause() {
   const uint8_t cause = tamper_cause_;
   tamper_cause_ = 0;
   return cause;
+}
+
+bool Sensors::pollEvent(Event &event) {
+  if (events_ == nullptr) {
+    return false;
+  }
+  return xQueueReceive(static_cast<QueueHandle_t>(events_), &event, 0) == pdTRUE;
 }
 
 void Sensors::setPinState(PinLedState state) {
@@ -540,6 +574,7 @@ void Sensors::taskEntry(void *) {}
 void Sensors::noteUnlock() {}
 void Sensors::silenceAlarm() {}
 uint8_t Sensors::takeTamperCause() { return 0; }
+bool Sensors::pollEvent(Event &) { return false; }
 void Sensors::setPinState(PinLedState) {}
 void Sensors::setPinDigits(uint8_t) {}
 void Sensors::setFaceState(FaceLedState) {}

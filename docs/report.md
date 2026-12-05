@@ -142,6 +142,10 @@ unlocks.
 - Firmware: PlatformIO, Arduino core, ArduinoJson 6, `LiquidCrystal_I2C`,
   `Keypad`. The default environment is `testbench` (menu + live); the headless
   variants remain behind `-e esp32s3` and `-e esp32doit-devkit-v1`.
+- Cross-task events: the sensor task owns the lid/tamper state and posts
+  door/tamper/alarm events on an 8-entry FreeRTOS queue; the Arduino loop
+  consumes them. Priorities: sensors 2, web 1, loop 1; the shared I2C bus is
+  protected by a mutex.
 - Telemetry when the relay is unreachable is buffered in an 8-entry ring and
   flushed on reconnect; command acks are deliberately not buffered, because a
   command that cannot be acked must fail closed.
