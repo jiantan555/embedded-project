@@ -336,14 +336,17 @@ POST /api/v1/devices/{id}/telemetry
   <section class="slide">
     <p class="eyebrow">Cloud and UI</p>
     <h2>What the owner sees</h2>
-    <div class="g3">
-      <div class="card"><h3>ThingSpeak</h3><p class="small">Raw telemetry mirror every ≥15 s: temperature, door, lock, RSSI, heap, uptime, PIN state, lockout; the event text is the channel <span class="mono">status</span>. No PIN, no image.</p></div>
-      <div class="card"><h3>Dashboard</h3><p class="small">Issue/revoke PIN, online state, unlock history, failed attempts, face verdict, stats, emergency open (off by default).</p></div>
-      <div class="card"><h3>Telegram</h3><p class="small">PIN delivery once, unlock, repeated failures, tamper, emergency alert. The message never includes a stored PIN.</p></div>
-    </div>
-    <div class="g2" style="margin-top:12px">
-      <div class="card teal"><h3>Demo path without a display</h3><p class="small">Phone terminal: <span class="mono">http://&lt;board-ip&gt;/?relay_api=http://&lt;laptop-ip&gt;:8012</span>. Start the static server with <span class="mono">#</span> on serial; keep <span class="mono">/camera</span> open.</p></div>
-      <div class="card"><h3>Privacy</h3><p class="small">Frames never leave the phone; only a boolean verdict reaches the relay. Evidence images are short-lived and contain no PIN. The relay stores no image bytes.</p></div>
+    <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:14px;align-items:start">
+      <div>
+        <div class="fig"><img src="thingspeak-channel.png" alt="Live ThingSpeak channel"></div>
+        <p class="tiny" style="margin-top:5px">Live channel, 40 entries, last &lt;1 min: uptime climbing, PIN/lockout 0; free heap and the door/lock fields fill when the ESP32 is back. No PIN, no image.</p>
+      </div>
+      <div>
+        <div class="card"><h3>ThingSpeak</h3><p class="small">8 numeric fields + status, 15 s floor, public read optional. Raw data only.</p></div>
+        <div class="card" style="margin-top:7px"><h3>Dashboard</h3><p class="small">Issue/revoke PIN, online, events, stats, face verdict, emergency off.</p></div>
+        <div class="card" style="margin-top:7px"><h3>Telegram</h3><p class="small">PIN once, unlock, failures, tamper. The PIN is never stored.</p></div>
+        <div class="card teal" style="margin-top:7px"><h3>No display</h3><p class="small">Phone terminal + camera; serial menu. Frames stay in the phone.</p></div>
+      </div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> raw data leaves the laptop; the secret does not.</p>
     <span class="num">12 / 19</span>
