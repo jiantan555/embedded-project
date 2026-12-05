@@ -5,12 +5,27 @@ the box, screen recording for the dashboard, and a phone screen capture for the
 camera page. No PIN may appear in any frame — blur the Telegram message or use
 a test PIN and cut before it is readable.
 
+## Do we have to appear on camera?
+
+The document (VI, Video — Content, 2 points) requires the video to
+"identify team members and university affiliation". It does **not** require
+faces. A title card with each member's name, student ID and role, plus the
+university, is compliant. The safe reading is a 10–15 s intro where each
+member says their name and role — on camera, or as a photo/name card with
+their recorded voice. Do that; it costs 15 seconds and removes the ambiguity.
+
+The **live presentation** is different: the examiner may choose any member to
+present and to answer Q&A (Section V). Everyone must be ready for that part.
+
 ## Shot list and narration
 
 ### 0:00–0:20 — Title
 
 **On screen:** "Smart Parcel Box — Embedded System (CEDT) Final Project 2026",
-the four names and student IDs, Chulalongkorn University.
+the four names, student IDs and roles, Chulalongkorn University.
+
+**Shot:** one 2–3 s beat per member — face or a photo/name card — with the
+member saying "name, student ID, role" (or a voice-over over the card).
 
 **Narration:** "We built a parcel box that a courier can open once with a PIN
 delivered through Telegram, gated by a fresh face check, with an audit trail for
@@ -89,6 +104,7 @@ repository."
 ## Capture checklist
 
 - [ ] Team names + student IDs + university in the first 20 seconds (§VI)
+- [ ] Each member identified (face, photo or name card) with name + ID + role
 - [ ] System visibly working end to end (not slides only)
 - [ ] Key components explained: board, relay, dashboard, camera
 - [ ] No PIN readable in any frame (blur or cut)
