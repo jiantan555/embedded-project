@@ -42,6 +42,12 @@ lock state และ firmware ไปยัง Node relay
 4. บอร์ดตรวจ PIN ใน NVS เอง แล้วปลดล็อก (clamp 1000–8000 ms) และ ack
 5. dashboard/event แสดงผลสำเร็จหลังบอร์ดตอบกลับเท่านั้น
 
+> **ไม่มี LCD?** ใช้ terminal บนมือถือแทนแป้นของตู้:
+> `http://<board-ip>/?relay_api=http://<laptop-ip>:8012`
+> (กด `#` ทาง serial หนึ่งครั้งเพื่อเริ่ม static server) และ **เปิด `/camera` ค้างไว้ก่อน**
+> เพราะ terminal ไม่ได้ส่ง event `pin_entry` ให้กล้องตื่น
+> ถ้าใช้ keypad โดยไม่มี LCD จะพิมพ์แบบมองไม่เห็น แต่ flow เดิมยังทำงาน
+
 PIN ไม่เคยผ่านเบราว์เซอร์หรือ relay ในเส้นทางนี้; ภาพ snapshot ยังอัปโหลดแยกทุก ~2 วินาที
 เพื่อให้ dashboard ดูได้
 
@@ -53,7 +59,15 @@ PIN ไม่เคยผ่านเบราว์เซอร์หรือ 
 ## 5. Telemetry dashboard
 
 ตรวจการ์ด “ตู้รับพัสดุ”, “การเชื่อมต่อ” และ “ประตูและกลอน” ว่าข้อมูลมาจาก
-`POST /api/v1/devices/device01/telemetry` และอัปเดตเมื่อ adapter polling
+`POST /api/v1/devices/{id}/telemetry` (id ตาม `DEVICE_ID`/`BOX_ID` ใน `.env`)
+และอัปเดตเมื่อ adapter polling
+
+## 5.1 Cloud mirror
+
+เปิด ThingSpeak channel แล้วแสดงแถว telemetry ล่าสุด (temperature, door, lock,
+rssi, heap, uptime, pin_active, event) และ `GET /api/v1/healthz` ต้องมี
+`cloud_configured: true`, `cloud_ok: true` — ยืนยันว่า raw data ออกจาก laptop
+จริงและไม่มี PIN ในแถวนั้น
 
 ## 6. Fail closed
 

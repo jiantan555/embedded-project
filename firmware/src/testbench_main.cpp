@@ -91,6 +91,41 @@ bool auto_live_pending = false;
 uint32_t auto_live_at = 0;
 bool menu_prev_pin_active = false;
 
+// ---------- lock sense: interrupt-driven, deferred ----------
+// The XG-07E micro-switch is the one input that must not be missed: the bolt
+// can re-latch between two loop iterations. The ISR records the edge and the
+// loop does the printing/decision work, so no path busy-polls the pin. This is
+// the E2 evidence: input edge captured by an interrupt, processing deferred.
+volatile uint32_t lock_edge_ms = 0;
+volatile uint32_t lock_edge_count = 0;
+volatile uint8_t lock_edge_locked = 0;
+
+void IRAM_ATTR onLockSenseEdge() {
+  lock_edge_ms = millis();
+  lock_edge_locked = digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED ? 1 : 0;
+  lock_edge_count++;
+}
+
+uint32_t lockEdgeCount() {
+  noInterrupts();
+  const uint32_t value = lock_edge_count;
+  interrupts();
+  return value;
+}
+
+uint32_t last_reported_lock_edge = 0;
+
+void pollLockEdge() {
+  const uint32_t count = lockEdgeCount();
+  if (count == last_reported_lock_edge) {
+    return;
+  }
+  last_reported_lock_edge = count;
+  Serial.printf("[lock] edge %lu -> %s at %lu ms\n", static_cast<unsigned long>(count),
+                lock_edge_locked ? "LOCKED" : "OPEN",
+                static_cast<unsigned long>(lock_edge_ms));
+}
+
 // ---------- small helpers ----------
 
 void wipe(String &value) {
@@ -399,13 +434,64 @@ int httpPostJson(const String &url, bool device_auth, const String &payload,
   return code;
 }
 
-// Report one state change to the relay. Telemetry carries no PIN material and
-// only fields the relay's allowlist accepts.
-void reportTelemetry(const char *event) {
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.printf("[telemetry] %s not sent (no Wi-Fi)\n", event);
+// ---------- telemetry store-and-forward (E4) ----------
+// A telemetry event is buffered in RAM while the relay is unreachable and
+// flushed when Wi-Fi returns. Eight entries cover a short outage; the oldest
+// is dropped first so memory stays bounded. Command acks are NOT buffered: a
+// command that cannot be acked fails closed by design.
+const uint8_t TELEMETRY_QUEUE_MAX = 8;
+String telemetry_queue[TELEMETRY_QUEUE_MAX];
+uint8_t telemetry_head = 0;
+uint8_t telemetry_count = 0;
+uint32_t next_telemetry_flush = 0;
+
+void enqueueTelemetry(const String &payload) {
+  if (telemetry_count == TELEMETRY_QUEUE_MAX) {
+    telemetry_head = (telemetry_head + 1) % TELEMETRY_QUEUE_MAX;
+    telemetry_count--;
+  }
+  const uint8_t tail = (telemetry_head + telemetry_count) % TELEMETRY_QUEUE_MAX;
+  telemetry_queue[tail] = payload;
+  telemetry_count++;
+  Serial.printf("[telemetry] queued for retry (%u/%u)\n", telemetry_count, TELEMETRY_QUEUE_MAX);
+}
+
+bool postTelemetryPayload(const String &payload) {
+  const int code = httpPostJson(
+      apiBase() + "/api/v1/devices/" + String(BOX_ID) + "/telemetry", true, payload, 3000);
+  return code >= 200 && code < 300;
+}
+
+void flushTelemetryQueue() {
+  if (telemetry_count == 0 || WiFi.status() != WL_CONNECTED) {
     return;
   }
+  if (static_cast<int32_t>(millis() - next_telemetry_flush) < 0) {
+    return;
+  }
+  next_telemetry_flush = millis() + 2000;
+  const String payload = telemetry_queue[telemetry_head];
+  telemetry_head = (telemetry_head + 1) % TELEMETRY_QUEUE_MAX;
+  telemetry_count--;
+  if (postTelemetryPayload(payload)) {
+    Serial.printf("[telemetry] flushed (%u left)\n", telemetry_count);
+    return;
+  }
+  // Keep the entry, newest last, and retry after the backoff.
+  if (telemetry_count == TELEMETRY_QUEUE_MAX) {
+    telemetry_head = (telemetry_head + 1) % TELEMETRY_QUEUE_MAX;
+    telemetry_count--;
+  }
+  const uint8_t tail = (telemetry_head + telemetry_count) % TELEMETRY_QUEUE_MAX;
+  telemetry_queue[tail] = payload;
+  telemetry_count++;
+  Serial.println("[telemetry] flush failed; retry in 2 s");
+}
+
+// Report one state change to the relay. Telemetry carries no PIN material and
+// only fields the relay's allowlist accepts. If it cannot be delivered it is
+// queued, not dropped.
+void reportTelemetry(const char *event) {
   StaticJsonDocument<320> doc;
   doc["uptime_s"] = millis() / 1000;
   doc["rssi"] = WiFi.RSSI();
@@ -414,13 +500,21 @@ void reportTelemetry(const char *event) {
   if (sensors.doorKnown()) {
     doc["door_open"] = sensors.doorOpen();
   }
+  doc["lock_engaged"] = digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED;
   doc["event"] = event;
   String payload;
   serializeJson(doc, payload);
-  const int code =
-      httpPostJson(apiBase() + "/api/v1/devices/" + String(BOX_ID) + "/telemetry", true,
-                   payload, 3000);
-  Serial.printf("[telemetry] %s -> HTTP %d\n", event, code);
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.printf("[telemetry] %s queued (no Wi-Fi)\n", event);
+    enqueueTelemetry(payload);
+    return;
+  }
+  if (!postTelemetryPayload(payload)) {
+    Serial.printf("[telemetry] %s queued (post failed)\n", event);
+    enqueueTelemetry(payload);
+    return;
+  }
+  Serial.printf("[telemetry] %s sent\n", event);
 }
 
 // Ask the relay what the camera page last reported. Only a verdict that is
@@ -698,14 +792,19 @@ void testLockSweep() {
   lcdShow("Sweep done", "S = menu");
 }
 
-// True once the bolt is back in the locked position.
+// True once the bolt is back in the locked position. The ISR captures the
+// edge; this only waits on the counter, so a latch between samples is not lost.
 bool waitForLatch(uint32_t timeout_ms) {
   const uint32_t start = millis();
+  uint32_t seen = lockEdgeCount();
   while (millis() - start < timeout_ms) {
-    if (digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED) {
-      return true;
+    if (lockEdgeCount() != seen) {
+      seen = lockEdgeCount();
+      if (digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED) {
+        return true;
+      }
     }
-    delay(20);
+    delay(5);
   }
   return digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED;
 }
@@ -1502,6 +1601,14 @@ void tickPinEntry() {
 }
 
 void tickLive() {
+  // Periodic heartbeat: keeps the dashboard, the 24 h soak and the cloud
+  // mirror fed while the command poll is the only other traffic. It is queued
+  // by reportTelemetry() if the relay is unreachable.
+  static uint32_t next_live_telemetry = 0;
+  if (millis() >= next_live_telemetry) {
+    next_live_telemetry = millis() + 60000;
+    reportTelemetry("heartbeat");
+  }
   // Recover like the headless loop does. Without this, a deauth after a beacon loss
   // leaves the radio holding a stale PMK and it never rejoins on its own.
   static bool was_actuating = false;
@@ -1553,6 +1660,7 @@ void setup() {
   pinMode(TB_BUZZER_PIN, OUTPUT);
   buzzerWrite(false);
   pinMode(TB_LOCK_SENSE, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(TB_LOCK_SENSE), onLockSenseEdge, CHANGE);
 
   Serial.begin(115200);
   delay(200);
@@ -1562,6 +1670,7 @@ void setup() {
   Serial.printf("[boot] relay pin=%d inactive_level=%s active_level=%s\n", TB_RELAY_PIN,
                 relayInactiveLevel() == HIGH ? "HIGH" : "LOW",
                 relayActiveLevel() == HIGH ? "HIGH" : "LOW");
+  Serial.printf("[lock] sense GPIO%d, ISR on CHANGE\n", TB_LOCK_SENSE);
 
   Wire.begin(TB_LCD_SDA, TB_LCD_SCL);
   Wire.setTimeOut(50);
@@ -1591,6 +1700,9 @@ void setup() {
 }
 
 void loop() {
+  // Deferred work for the lock ISR and the offline telemetry queue.
+  pollLockEdge();
+  flushTelemetryQueue();
   // Theft detection runs in its own task; this only reports what it flagged.
   const uint8_t cause = sensors.takeTamperCause();
   if (cause) {

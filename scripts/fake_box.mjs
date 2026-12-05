@@ -16,7 +16,7 @@ let state = { pinHash: "", salt: "", expires: 0, used: false, failures: 0, locko
 if (fs.existsSync(stateFile)) { try { state = { ...state, ...JSON.parse(fs.readFileSync(stateFile, "utf8")) }; } catch {} }
 const save = () => { fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify(state)); };
 const hash = (pin, salt) => crypto.pbkdf2Sync(pin, salt, 10000, 32, "sha256").toString("hex");
-const status = () => ({ pin_active: Boolean(state.pinHash) && !state.used && Date.now() / 1000 < state.expires, used: state.used, expired: Boolean(state.expires && Date.now() / 1000 >= state.expires), locked_out: Date.now() / 1000 < state.lockoutUntil, time_synced: true, uptime_s: Math.floor(process.uptime()), rssi: -55, firmware_version: "fake-box-node" });
+const status = () => ({ pin_active: Boolean(state.pinHash) && !state.used && Date.now() / 1000 < state.expires, pin_used: state.used, pin_expired: Boolean(state.expires && Date.now() / 1000 >= state.expires), locked_out: Date.now() / 1000 < state.lockoutUntil, time_synced: true, uptime_s: Math.floor(process.uptime()), rssi: -55, firmware_version: "fake-box-node" });
 async function post(pathname, payload) { const response = await fetch(`${baseUrl}${pathname}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Device-Token": deviceToken }, body: JSON.stringify(payload) }); return response.json(); }
 async function poll() {
   const response = await fetch(`${baseUrl}/api/v1/devices/${deviceId}/commands?wait=20`, { headers: { "X-Device-Token": deviceToken } });

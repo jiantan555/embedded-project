@@ -19,6 +19,14 @@ const UNLOCK_REQUEST_MS = Number(process.env.UNLOCK_REQUEST_MS || 2000);
 // seconds while a face is visible, so this only has to cover one heartbeat.
 const FACE_FRESH_S = Number(process.env.FACE_FRESH_S || 10);
 const TELEGRAM_TIMEOUT_MS = Number(process.env.TELEGRAM_TIMEOUT_MS || 10000);
+// Cloud mirror (ThingSpeak). Raw telemetry only; the PIN is never part of a
+// telemetry payload, so it cannot reach this path.
+const THINGSPEAK_API_KEY = process.env.THINGSPEAK_API_KEY || "";
+const THINGSPEAK_URL = process.env.THINGSPEAK_URL || "https://api.thingspeak.com/update";
+const THINGSPEAK_TIMEOUT_MS = Number(process.env.THINGSPEAK_TIMEOUT_MS || 5000);
+// Free ThingSpeak channels accept one update per 15 s. Drop the rest instead
+// of queueing: the local SQLite copy is the source of truth.
+const THINGSPEAK_MIN_INTERVAL_MS = Number(process.env.THINGSPEAK_MIN_INTERVAL_MS || 15000);
 const EMERGENCY_WINDOW_S = 15 * 60;
 const EMERGENCY_MAX_REQUESTS = 3;
 const DB_FILE = process.env.NODE_DB_FILE || path.join(ROOT, "data", "node-relay.sqlite");
@@ -62,6 +70,10 @@ let lastPinEntryTs = 0;
 // only accepts a verdict that is fresh, so a stale "face present" cannot be
 // replayed later to open the box.
 let faceState = { present: null, ts: 0 };
+// Result of the last cloud mirror attempt. Exposed on /healthz so a demo can
+// show that the raw data actually left the laptop.
+let cloudState = { configured: Boolean(THINGSPEAK_API_KEY), last_ok: null, last_ts: null, last_status: null, last_error: null };
+let lastCloudAt = 0;
 
 async function loadState() {
   await fs.mkdir(path.dirname(DB_FILE), { recursive: true });
@@ -284,6 +296,64 @@ async function sendTelegramPin(pin, ttlMin) {
   }
 }
 
+function thingField(value) {
+  if (value === true) return 1;
+  if (value === false) return 0;
+  if (value === undefined || value === null) return "";
+  return String(value);
+}
+
+// Mirror the latest telemetry to ThingSpeak. Fire-and-forget: a cloud outage
+// must never delay a device response or lose local state. Fields are fixed so
+// the channel can be created once, before the demo.
+async function uploadTelemetryToCloud(payload) {
+  if (!THINGSPEAK_API_KEY) return;
+  const nowMs = Date.now();
+  if (nowMs - lastCloudAt < THINGSPEAK_MIN_INTERVAL_MS) return;
+  lastCloudAt = nowMs;
+  const params = new URLSearchParams({
+    api_key: THINGSPEAK_API_KEY,
+    field1: thingField(payload.temperature_c),
+    field2: thingField(payload.door_open),
+    field3: thingField(payload.lock_engaged),
+    field4: thingField(payload.rssi),
+    field5: thingField(payload.free_heap),
+    field6: thingField(payload.uptime_s),
+    field7: thingField(payload.pin_active),
+    field8: thingField(payload.event || "telemetry"),
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), THINGSPEAK_TIMEOUT_MS);
+  try {
+    const response = await fetch(THINGSPEAK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: params,
+      signal: controller.signal,
+    });
+    const text = (await response.text()).trim();
+    // ThingSpeak answers "0" when it rejects an update (rate limit, bad key).
+    const ok = response.ok && text !== "0" && text !== "";
+    cloudState = {
+      ...cloudState,
+      last_ok: ok,
+      last_ts: now(),
+      last_status: response.status,
+      last_error: ok ? null : (text || `HTTP ${response.status}`),
+    };
+  } catch (error) {
+    cloudState = {
+      ...cloudState,
+      last_ok: false,
+      last_ts: now(),
+      last_status: null,
+      last_error: error?.name === "AbortError" ? "timeout" : String(error?.message || error),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const parts = url.pathname.split("/").filter(Boolean);
@@ -295,7 +365,7 @@ async function handle(req, res) {
     });
     return res.end();
   }
-  if (url.pathname === "/healthz" || url.pathname === "/api/v1/healthz") return json(res, 200, { status: "ok", device_online: online(), box_online: online(), device_id: DEVICE_ID, pin_active: Boolean(state.lastStatus?.pin_active) });
+  if (url.pathname === "/healthz" || url.pathname === "/api/v1/healthz") return json(res, 200, { status: "ok", device_online: online(), box_online: online(), device_id: DEVICE_ID, pin_active: Boolean(state.lastStatus?.pin_active), cloud_configured: cloudState.configured, cloud_ok: cloudState.last_ok, cloud_error: cloudState.last_error, cloud_last_ts: cloudState.last_ts });
 
   if (parts[0] !== "api" || parts[1] !== "v1") return json(res, 404, { detail: "not found" });
   if (url.pathname === "/api/v1/face-result" && req.method === "POST") {
@@ -352,6 +422,7 @@ async function handle(req, res) {
       if (payload.event === "unlock") lastUnlockTs = now();
       if (payload.event === "pin_entry") lastPinEntryTs = now();
       if (payload.event) event(`device_${payload.event}`, { source: "telemetry" });
+      void uploadTelemetryToCloud(payload);
       return json(res, 200, { ok: true, server_time: now() });
     }
     if (parts[4] === "ack" && req.method === "POST") {

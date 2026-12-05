@@ -51,7 +51,7 @@ frontend/     Next.js owner/admin dashboard and proxy configuration
 firmware/     PlatformIO ESP32 security core
 web/          Static courier terminal assets served optionally by the board
 scripts/      Node.js fake board and firmware asset generator
-docs/         Runbook, demo script, tunnel configuration, printable system deck
+docs/         Runbook, demo script, test plan, report, slides, ownership map
 ```
 
 ## Commands
@@ -70,12 +70,19 @@ npm run dev
 
 # Checks
 node --check server/index.mjs
+node --check scripts/soak_test.mjs
+node --check scripts/metrics.mjs
 node scripts/build_web_assets.mjs --check
 npm run lint --prefix frontend
 npm run build --prefix frontend
 
 # Fake board
 node scripts/fake_box.mjs --device-id device01 --base-url http://localhost:8012 --device-token "$DEVICE_TOKEN" --show-pin
+
+# Soak + metrics (numbers for the report and self-assessment)
+node --env-file=.env scripts/fake_box.mjs --base-url http://localhost:8012
+node --env-file=.env scripts/soak_test.mjs --hours 24 --interval 30 --out data/soak-24h.csv
+node --env-file=.env scripts/metrics.mjs --samples 20
 
 # Printable system deck (17 A4 landscape pages) — verify it still renders and
 # stays 17 pages when behavior, ports or endpoints change
@@ -120,6 +127,7 @@ is the only normal 429. Device and admin authentication must remain protected.
 - [ ] Vision failures fail closed and distinguish unavailable from no-face.
 - [ ] Duration remains clamped on both sides.
 - [ ] New outbound HTTP has a timeout.
+- [ ] Cloud-mirrored telemetry (ThingSpeak) contains no PIN or image bytes.
 - [ ] ESP32 static host remains GET-only and serves no admin/image/write route.
 - [ ] `firmware/src/web_assets.h` is regenerated after web asset changes.
 

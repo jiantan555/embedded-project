@@ -104,6 +104,15 @@ pio device monitor -b 115200
 node scripts/build_web_assets.mjs --check
 ```
 
+### LCD (ไม่บังคับ)
+
+บอร์ดตรวจ `0x27` ตอนบูต ถ้าไม่พบจะพิมพ์
+`[lcd] not found at 0x27 (optional; serial still works)` และทุก draw ถูกข้าม
+เมนูยังใช้ได้ทาง serial (กด `*` เพื่อเข้า live) และ PIN ยังกรอกจาก keypad ได้
+แต่จะไม่มีข้อความบนจอ ทางที่แนะนำเมื่อไม่มี LCD คือใช้ terminal บนมือถือ:
+`http://<board-ip>/?relay_api=http://<laptop-ip>:8012` (กด `#` ทาง serial หนึ่งครั้ง
+เพื่อเริ่ม static server) และเปิด `/camera` ค้างไว้ก่อนกรอก PIN
+
 การต่อวงจรต้องทดสอบ relay polarity, safe boot, แหล่งจ่าย solenoid แยก,
 flyback diode และ power-loss ระหว่างช่วงปลดล็อก
 
@@ -170,10 +179,60 @@ cloudflared tunnel --url http://localhost:8011
 
 ```powershell
 node --check server/index.mjs
+node --check scripts/soak_test.mjs
+node --check scripts/metrics.mjs
 node scripts/build_web_assets.mjs --check
 npm.cmd run lint --prefix frontend
 npm.cmd run build --prefix frontend
 ```
+
+## 11. Cloud mirror (ThingSpeak)
+
+1. สร้าง channel ที่ thingspeak.com เปิด 8 fields ตามลำดับ:
+   temperature, door, lock, rssi, heap, uptime, pin_active, event
+2. ใส่ `THINGSPEAK_API_KEY` ใน `.env` (ถ้าใช้ endpoint อื่นให้ตั้ง `THINGSPEAK_URL`)
+3. restart relay แล้วดู `GET /api/v1/healthz` → `cloud_configured: true`,
+   `cloud_ok: true`, `cloud_last_ts` ใหม่ขึ้น
+4. telemetry ทุกครั้ง (heartbeat ทุก 60 s จากบอร์ด) จะถูก mirror;
+   free channel รับได้ทุก 15 s ส่วนที่เกินถูก drop — local SQLite ยังเป็น source of truth
+5. ข้อมูลเป็น raw telemetry และ **ไม่มี PIN**: device route reject field ที่ไม่อยู่
+   ใน allowlist ก่อนถึง mirror
+
+ถ้ายังไม่มี key จริง ทดสอบได้ด้วย mock endpoint ภายในเครื่อง:
+
+```powershell
+$env:THINGSPEAK_URL="http://127.0.0.1:9099/update"
+$env:THINGSPEAK_API_KEY="test"
+```
+
+## 12. Soak test และ metrics
+
+รัน 3 terminal (relay + fake box + sampler) แล้วปล่อย 24 ชั่วโมง:
+
+```powershell
+node --env-file=.env server/index.mjs
+node --env-file=.env scripts/fake_box.mjs --base-url http://localhost:8012
+node --env-file=.env scripts/soak_test.mjs --hours 24 --interval 30 --out data/soak-24h.csv
+```
+
+วัด control-path latency (command → ack, ไม่เปลี่ยน state):
+
+```powershell
+node --env-file=.env scripts/metrics.mjs --samples 20
+```
+
+ผลลัพธ์: `data/soak-24h.csv`, `data/soak-24h.summary.json`,
+`data/metrics-control.json` — ใช้ตัวเลขเหล่านี้ใน report §5 และ self-assessment
+อย่าปล่อยให้ laptop sleep ระหว่าง soak (จะเกิดช่องว่างใน CSV)
+
+## 13. Artifacts สำหรับส่ง
+
+- Report: `docs/report.md` → PDF ≤10 หน้า (ไม่รวม cover/TOC/references)
+- Slides: `docs/slides.html` (16:9, กด `P` เพื่อ print เป็น PDF)
+- Video: `docs/video-script.md` (3–5 นาที, public หรือ unlisted)
+- Test plan: `docs/test-plan.md`
+- Ownership / Q&A: `docs/ownership/`
+- Repository: public, ทุกคนมี commit ของตัวเอง
 
 ## Quick start: รันระบบทุกครั้ง
 
