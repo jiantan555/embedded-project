@@ -57,17 +57,7 @@ for mobile inference [1].
 
 ### 3.1 Overview
 
-```
- sensor node (ESP32, planned)      gateway (ESP32-S3)              relay (Node)             dashboard (Next.js)
- ┌──────────────────────┐   UART  ┌──────────────────────┐  HTTPS  ┌──────────────────┐      ┌──────────────┐
- │ DHT22   temp/hum     │ ──────▶ │ LDR, MPU6050         │ ──────▶ │ command queue    │ ───▶ │ owner console│
- │ PIR     motion       │         │ keypad, relay, lock  │ ◀────── │ SQLite, Telegram │      │ device state │
- └──────────────────────┘         │ PIN store (NVS)      │  ack    │ ThingSpeak mirror│      │ events/stats │
-                                  └──────────────────────┘         └──────────────────┘      └──────────────┘
-                                            ▲                                ▲
-                                            │ face verdict (fresh ≤10 s)     │
-                                            └──────── phone /camera ─────────┘
-```
+![Figure 1 — System architecture: sensor node → gateway → relay → dashboard, with the phone camera posting a face verdict to the relay.](architecture.png)
 
 The sensor node is the second board. It is the part that makes the topology a
 real node→gateway→cloud system: two sensor types on the node, two or more on
