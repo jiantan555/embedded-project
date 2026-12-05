@@ -20,8 +20,8 @@ const diagrams = [
   {
     name: "firmware-prod",
     title: "Production firmware",
-    lede: "The image that runs in the box. The relay is forced inactive before anything else, the sensor task starts before Wi-Fi, and the long-poll loop never stops the actuation cutoff.",
-    note: "Fail-closed points: relay off at boot · actuation clamped 1000–8000 ms · the wheel keeps turning while Wi-Fi is down.",
+    lede: "The image that runs in the box. The relay is forced inactive before anything else, the sensor task starts before Wi-Fi, and the long-poll loop never stops the actuation cutoff. The theft alarm is a parallel region, not a mode.",
+    note: "Fail-closed points: relay off at boot · actuation clamped 1000–8000 ms · the wheel keeps turning while Wi-Fi is down. The alarm can fire in any state, never drives the relay, and reports a tamper event.",
     sources: "firmware/src/main.cpp · protocol.cpp · sensors.cpp",
     dot: String.raw`digraph prod {${STYLE}
   start -> boot;
@@ -46,6 +46,18 @@ const diagrams = [
   online -> offline [label="beacon loss"];
   offline -> online [label="link back"];
   offline -> wifi [label="reset"];
+  subgraph cluster_alarm {
+    label="parallel · theft alarm (full machine: 05)";
+    fontsize=9; fontcolor="#475569"; style="rounded,dashed"; color="#94a3b8";
+    a_dis [label="DISARMED"];
+    a_arm [label="ARMED"];
+    a_alarm [label="ALARM\nsiren + LEDs\nrelay NEVER", fillcolor="#fdecec", color="#c53030"];
+    a_dis -> a_arm [label="10 s quiet"];
+    a_arm -> a_alarm [label="tilt / shock / forced"];
+    a_alarm -> a_dis [label="V"];
+  }
+  sensors -> a_dis [style=dashed, label="lid + IMU"];
+  a_alarm -> tel [style=dashed, label="tamper event"];
 }`,
   },
   {

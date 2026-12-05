@@ -26,4 +26,16 @@ digraph prod {
   online -> offline [label="beacon loss"];
   offline -> online [label="link back"];
   offline -> wifi [label="reset"];
+  subgraph cluster_alarm {
+    label="parallel · theft alarm (full machine: 05)";
+    fontsize=9; fontcolor="#475569"; style="rounded,dashed"; color="#94a3b8";
+    a_dis [label="DISARMED"];
+    a_arm [label="ARMED"];
+    a_alarm [label="ALARM\nsiren + LEDs\nrelay NEVER", fillcolor="#fdecec", color="#c53030"];
+    a_dis -> a_arm [label="10 s quiet"];
+    a_arm -> a_alarm [label="tilt / shock / forced"];
+    a_alarm -> a_dis [label="V"];
+  }
+  sensors -> a_dis [style=dashed, label="lid + IMU"];
+  a_alarm -> tel [style=dashed, label="tamper event"];
 }
