@@ -95,7 +95,7 @@
       <p class="small" style="margin:0"><b>Members:</b> [name · ID] · [name · ID] · [name · ID] · [name · ID]<br>
       <b>Repository:</b> <span class="mono">github.com/jiantan555/embedded-project</span> · public, 4 members</p>
     </div>
-    <span class="num">1 / 19</span>
+    <span class="num">1 / 22</span>
   </section>
 
   <!-- 2 -->
@@ -112,7 +112,7 @@
       <div class="card"><h3>What “done” means</h3><p class="small">Courier opens once without meeting the owner · a stranger cannot open it · the owner gets evidence for every attempt and every forced opening.</p></div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> the problem is the handover, not the address.</p>
-    <span class="num">2 / 19</span>
+    <span class="num">2 / 22</span>
   </section>
 
   <!-- 3 -->
@@ -130,7 +130,7 @@
       <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The sensor node board is in transit; the gateway and cloud paths are complete and measured.</p>
     </div>
     <p class="takeaway"><b>Takeaway:</b> four guarantees, each with a fail-closed rule.</p>
-    <span class="num">3 / 19</span>
+    <span class="num">3 / 22</span>
   </section>
 
   <!-- 4 -->
@@ -145,7 +145,7 @@
         <div class="card" style="margin-top:9px"><h3>Verdict plane</h3><p class="small">The phone posts a boolean face verdict to the relay; the board reads it back and refuses the PIN if it is missing or stale.</p></div>
       </div>
     </div>
-    <span class="num">4 / 19</span>
+    <span class="num">4 / 22</span>
   </section>
 
   <!-- 5 -->
@@ -166,7 +166,7 @@
       <div class="card"><h3>Transport and auth</h3><p class="small">Device requests carry <span class="mono">X-Device-Token</span>; the link uses TLS with a pinned root CA when enabled. Admin routes use a session or bearer token with CSRF on cookie actions.</p></div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> the relay can queue commands, but it cannot become the master key.</p>
-    <span class="num">5 / 19</span>
+    <span class="num">5 / 22</span>
   </section>
 
   <!-- 6 -->
@@ -201,7 +201,21 @@
     </div>
     <p class="tiny" style="margin-top:8px">Known gap: the demo live mode does not run SNTP, so expiry is demonstrated from menu <span class="mono">0</span>, not during a live unlock.</p>
     <p class="takeaway"><b>Takeaway:</b> the PIN exists in clear only on the board, only during entry.</p>
-    <span class="num">6 / 19</span>
+    <span class="num">6 / 22</span>
+  </section>
+
+  <!-- 6a · PIN state machine -->
+  <section class="slide">
+    <p class="eyebrow">PIN lifecycle · state machine</p>
+    <h2>Five states, one hash</h2>
+    <div class="fig" style="width:100%;max-width:920px;margin:0 auto;padding:4px"><img src="fsm/pin-lifecycle.svg" alt="PIN lifecycle state machine"></div>
+    <div class="g3" style="margin-top:8px">
+      <div class="card"><p class="small" style="margin:0"><b>ACTIVE → USED</b> on the first successful verify; a second attempt is refused.</p></div>
+      <div class="card"><p class="small" style="margin:0"><b>3 wrong → LOCKED OUT</b> for 5 min; expiry needs a clock, lockout does not.</p></div>
+      <div class="card"><p class="small" style="margin:0"><b>Revoke → EMPTY</b>; re-issue overwrites with a new salt, so an old PIN never returns.</p></div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> the relay never holds a state it could replay.</p>
+    <span class="num">7 / 22</span>
   </section>
 
   <!-- 7 -->
@@ -226,7 +240,7 @@
       <div class="card amber"><p class="small" style="margin:0"><b>Fail closed</b> on no face, stale verdict, timeout or Wi-Fi loss</p></div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> every link in the unlock chain can refuse.</p>
-    <span class="num">7 / 19</span>
+    <span class="num">8 / 22</span>
   </section>
 
   <!-- 8 -->
@@ -252,7 +266,21 @@ POST /api/v1/devices/{id}/telemetry
         <div class="card" style="margin-top:9px"><h3>Bounded memory</h3><p class="small">Telemetry allowed fields only; an 8-entry ring buffers while offline and flushes on reconnect. Acks are not buffered — they fail closed.</p></div>
       </div>
     </div>
-    <span class="num">8 / 19</span>
+    <span class="num">9 / 22</span>
+  </section>
+
+  <!-- 8a · command queue state machine -->
+  <section class="slide">
+    <p class="eyebrow">Protocol · state machine</p>
+    <h2>A command is a request, not a promise</h2>
+    <div class="fig" style="width:100%;max-width:1100px;margin:0 auto;padding:4px"><img src="fsm/command-queue.svg" alt="Command queue state machine"></div>
+    <div class="g3" style="margin-top:8px">
+      <div class="card"><p class="small" style="margin:0"><b>TTL 60 s</b> — an undelivered command expires instead of firing late.</p></div>
+      <div class="card"><p class="small" style="margin:0"><b>Closed socket</b> — the command is re-queued, not lost.</p></div>
+      <div class="card"><p class="small" style="margin:0"><b>Ack or timeout</b> — only the board's ack resolves the caller.</p></div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> the dashboard never assumes “unlocked”.</p>
+    <span class="num">10 / 22</span>
   </section>
 
   <!-- 9 -->
@@ -280,7 +308,23 @@ POST /api/v1/devices/{id}/telemetry
     </div>
     <div class="card teal" style="margin-top:12px"><p class="small" style="margin:0"><b>Threat model:</b> a photo held up to the camera passes this check. It is presence detection, not identity. Identity would need a second factor or a stronger model; the PIN remains the secret.</p></div>
     <p class="takeaway"><b>Takeaway:</b> presence is not identity; the PIN remains the secret.</p>
-    <span class="num">9 / 19</span>
+    <span class="num">11 / 22</span>
+  </section>
+
+  <!-- 9a · camera state machine -->
+  <section class="slide">
+    <p class="eyebrow">AI gate · state machine</p>
+    <h2>A verdict is a heartbeat, not a session</h2>
+    <div class="fig" style="width:100%;max-width:1100px;margin:0 auto;padding:4px"><img src="fsm/camera-page.svg" alt="Camera page state machine"></div>
+    <div class="g3" style="margin-top:8px">
+      <div class="card"><p class="small" style="margin:0"><b>OFF until pin_entry</b>; the board's telemetry turns the stream on.</p></div>
+      <div class="card"><p class="small" style="margin:0"><b>3 s heartbeat</b> while a face is visible; the board accepts ≤10 s.</p></div>
+      <div class="card"><p class="small" style="margin:0"><b>pagehide → false</b>; a closed tab cannot leave a “yes” behind.</p></div>
+    </div>
+    <div class="code" style="margin-top:8px">GET /api/v1/box/{id}/face
+→ {"face_present":true,"age_s":2,"fresh":true,"window_s":10}</div>
+    <p class="takeaway"><b>Takeaway:</b> no page, no verdict, no unlock.</p>
+    <span class="num">12 / 22</span>
   </section>
 
   <!-- 10 -->
@@ -301,7 +345,7 @@ POST /api/v1/devices/{id}/telemetry
     </table>
     <div class="card" style="margin-top:10px"><p class="small" style="margin:0"><b>Why long-poll instead of MQTT:</b> no inbound port, no broker, and a held GET returns the instant a command is queued. The demo window is 1 s; the headless image uses 20 s. Command latency is not the window size.</p></div>
     <p class="takeaway"><b>Takeaway:</b> a failure makes the box stay closed, not open.</p>
-    <span class="num">10 / 19</span>
+    <span class="num">13 / 22</span>
   </section>
 
   <!-- 11 -->
@@ -329,7 +373,7 @@ POST /api/v1/devices/{id}/telemetry
       </div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> the relay is open-drain because the 5 V module only half-turns on 3.3 V.</p>
-    <span class="num">11 / 19</span>
+    <span class="num">14 / 22</span>
   </section>
 
   <!-- 12 -->
@@ -349,7 +393,7 @@ POST /api/v1/devices/{id}/telemetry
       </div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> raw data leaves the laptop; the secret does not.</p>
-    <span class="num">12 / 19</span>
+    <span class="num">15 / 22</span>
   </section>
 
   <!-- 13 -->
@@ -371,7 +415,7 @@ POST /api/v1/devices/{id}/telemetry
     </table>
     <p class="tiny" style="margin-top:8px">The two open items are hardware/keys, not design: fit the node and create the ThingSpeak channel. The report marks them as pending rather than claiming them.</p>
     <p class="takeaway"><b>Takeaway:</b> the open items are hardware and a key, not a redesign.</p>
-    <span class="num">13 / 19</span>
+    <span class="num">16 / 22</span>
   </section>
 
   <!-- 14 -->
@@ -431,7 +475,7 @@ POST /api/v1/devices/{id}/telemetry
     </div>
     <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 = 6 · E1/E4 partial = 8 · a queue plus node ack would reach 10. We prefer 8 points we can defend to 10 we cannot explain.</p>
     <p class="takeaway"><b>Takeaway:</b> claim only what you can demo; name the gap before the examiner does.</p>
-    <span class="num">14 / 19</span>
+    <span class="num">17 / 22</span>
   </section>
 
   <!-- 15 -->
@@ -464,7 +508,7 @@ POST /api/v1/devices/{id}/telemetry
       </div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> 11.7 ms is a relay/link lower bound; the hardware run is next.</p>
-    <span class="num">15 / 19</span>
+    <span class="num">18 / 22</span>
   </section>
 
   <!-- 16 -->
@@ -485,7 +529,7 @@ POST /api/v1/devices/{id}/telemetry
       <div class="card"><h3>AI declaration (§4.6)</h3><p class="small">OpenCode with Claude and DeepSeek for implementation drafts, documentation and test scaffolding. Each member reviewed and can explain their own part; no member claims work they cannot defend.</p></div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> every part has an owner and a verification trail.</p>
-    <span class="num">16 / 19</span>
+    <span class="num">19 / 22</span>
   </section>
 
   <!-- 17 -->
@@ -509,7 +553,7 @@ POST /api/v1/devices/{id}/telemetry
     </div>
     <p class="lede" style="margin-top:14px">The design choice worth defending: the board owns the PIN, and the cloud never becomes a master key.</p>
     <p class="takeaway"><b>Takeaway:</b> the board owns the PIN, and the cloud never becomes a master key.</p>
-    <span class="num">17 / 19</span>
+    <span class="num">20 / 22</span>
   </section>
 
   <!-- 18 -->
@@ -524,7 +568,7 @@ POST /api/v1/devices/{id}/telemetry
       <div class="card"><h3>What happens on Wi-Fi loss?</h3><p class="small">Lock stays closed; telemetry buffers and flushes on reconnect; commands fail closed and the relay queues while the board is away.</p></div>
       <div class="card"><h3>What is the scalability story?</h3><p class="small">The protocol carries <span class="mono">device_id</span>/<span class="mono">node_id</span>, but the relay is single-device; multi-box state is out of scope and honestly stated.</p></div>
     </div>
-    <span class="num">18 / 19</span>
+    <span class="num">21 / 22</span>
   </section>
 
   <!-- 19 -->
@@ -548,7 +592,7 @@ POST /api/v1/devices/{id}/telemetry
       </ul></div>
     </div>
     <div class="card red" style="margin-top:10px"><p class="small" style="margin:0"><b>If it fails:</b> use the fake board for the dashboard, keep the camera page warm, show the recorded video segment, and state clearly which part is simulated.</p></div>
-    <span class="num">19 / 19</span>
+    <span class="num">22 / 22</span>
   </section>
 
 </div>
