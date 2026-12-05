@@ -378,21 +378,59 @@ POST /api/v1/devices/{id}/telemetry
   <section class="slide">
     <p class="eyebrow">Embedded engineering depth · II′</p>
     <h2>What we claim, what we do not</h2>
-    <table>
-      <thead><tr><th style="width:7%">#</th><th style="width:32%">Item</th><th>Evidence</th><th style="width:12%">Claim</th></tr></thead>
-      <tbody>
-        <tr><td>E1</td><td>RTOS multitasking</td><td>sensor task (prio 2), web task (prio 1), loop; I2C semaphore</td><td><span class="warn">partial</span></td></tr>
-        <tr><td>E2</td><td>Interrupt-driven I/O</td><td>lock sense GPIO11 ISR on CHANGE; deferred edge counter in <span class="mono">pollLockEdge()</span></td><td><span class="ok">2 pts</span></td></tr>
-        <tr><td>E3</td><td>Low power</td><td>no battery/deep sleep</td><td><span class="no">no</span></td></tr>
-        <tr><td>E4</td><td>Reliable communication</td><td>ack + id dedupe + TTL + 8-entry telemetry buffer; relay queues while offline</td><td><span class="warn">1–2 pts</span></td></tr>
-        <tr><td>E5</td><td>Security</td><td>TLS + pinned CA, <span class="mono">X-Device-Token</span>, no secrets committed</td><td><span class="ok">2 pts</span></td></tr>
-        <tr><td>E6</td><td>OTA update</td><td>not implemented</td><td><span class="no">no</span></td></tr>
-        <tr><td>E7</td><td>On-device AI</td><td>model runs on the phone, not the MCU</td><td><span class="no">no</span></td></tr>
-        <tr><td>E8</td><td>Low-level driver</td><td>MPU6050 at register level over I2C (<span class="mono">imuRead/imuWrite</span>)</td><td><span class="ok">2 pts</span></td></tr>
-      </tbody>
-    </table>
-    <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 = 6 points, plus 1–2 each from E1/E4 → 8–10 of 10. We do not claim E3, E6 or E7.</p>
-    <p class="takeaway"><b>Takeaway:</b> E2 + E5 + E8 are solid; E1/E4 can take the total to 10.</p>
+    <p class="small" style="margin-bottom:8px">Each item is <b>2 points</b> (1 if partial), capped at 10 from five items. The marker needs a demo and an explanation, so every card names the evidence and the demo.</p>
+    <div class="g2">
+      <div class="card teal">
+        <h3>E2 · Interrupt-driven I/O · <span class="ok">2 pts</span></h3>
+        <ul class="list small">
+          <li><b>Counts:</b> an input on an ISR, processing deferred out of the ISR.</li>
+          <li><b>Ours:</b> GPIO11 <span class="mono">CHANGE</span> → timestamp + count; the loop consumes it in <span class="mono">pollLockEdge()</span>.</li>
+          <li><b>Demo:</b> move the bolt; serial prints <span class="mono">[lock] edge N → OPEN/LOCKED</span>.</li>
+        </ul>
+      </div>
+      <div class="card teal">
+        <h3>E5 · Security · <span class="ok">2 pts</span></h3>
+        <ul class="list small">
+          <li><b>Counts:</b> encrypted, authenticated cloud link; no secrets in the repo.</li>
+          <li><b>Ours:</b> TLS + pinned <span class="mono">RELAY_ROOT_CA</span>, <span class="mono">X-Device-Token</span>, admin CSRF; the PIN is never stored.</li>
+          <li><b>Demo:</b> HTTPS tunnel; <span class="mono">git grep</span> for tokens returns nothing.</li>
+        </ul>
+      </div>
+      <div class="card teal">
+        <h3>E8 · Low-level driver · <span class="ok">2 pts</span></h3>
+        <ul class="list small">
+          <li><b>Counts:</b> your own register/bus driver, not a library.</li>
+          <li><b>Ours:</b> MPU6050 over I2C with <span class="mono">imuRead/imuWrite</span>, config registers and a WHO_AM_I check.</li>
+          <li><b>Demo:</b> <span class="mono">WHO_AM_I = 0x68</span> on serial.</li>
+        </ul>
+      </div>
+      <div class="card amber">
+        <h3>E1 · RTOS multitasking · <span class="warn">1–2 pts</span></h3>
+        <ul class="list small">
+          <li><b>Counts:</b> ≥3 tasks, reasoned priorities, queues/semaphores/event groups.</li>
+          <li><b>Ours:</b> sensors (prio 2), web (prio 1), loop; I2C mutex. The flags are not a queue.</li>
+          <li><b>To claim 2:</b> move door/tamper events into a FreeRTOS queue.</li>
+        </ul>
+      </div>
+      <div class="card amber">
+        <h3>E4 · Reliable communication · <span class="warn">1–2 pts</span></h3>
+        <ul class="list small">
+          <li><b>Counts:</b> ack/retry node↔gateway and store-and-forward while offline.</li>
+          <li><b>Ours:</b> command id + TTL + ack + dedupe; relay queues offline; 8-entry telemetry buffer.</li>
+          <li><b>Partial:</b> the node→gateway link has no ack/retry yet.</li>
+        </ul>
+      </div>
+      <div class="card red">
+        <h3>E3 · E6 · E7 — <span class="no">not claimed</span></h3>
+        <ul class="list small">
+          <li><b>E3:</b> no battery or deep-sleep measurement.</li>
+          <li><b>E6:</b> no OTA update path.</li>
+          <li><b>E7:</b> the model runs on the phone, not the MCU.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 = 6 · E1/E4 partial = 8 · a queue plus node ack would reach 10. We prefer 8 points we can defend to 10 we cannot explain.</p>
+    <p class="takeaway"><b>Takeaway:</b> claim only what you can demo; name the gap before the examiner does.</p>
     <span class="num">14 / 19</span>
   </section>
 
