@@ -2,7 +2,7 @@
 
 **Embedded System (CEDT) — Final Project 2026**
 
-Group: _[group name]_ · Members: _[names + student IDs]_
+Group: [group name] · Members: [names + student IDs]
 Repository: https://github.com/jiantan555/embedded-project
 
 ## Abstract
@@ -31,9 +31,9 @@ opened, forced or moved. The courier needs a flow that takes seconds and works
 on a phone.
 
 The problem was scoped to a box with a solenoid lock, one ESP32-S3, a phone
-camera and a small relay service running on a laptop. _[Replace with the real
+camera and a small relay service running on a laptop. [Replace with the real
 problem owner: a dorm mailroom, a family member, or a site visit; the marking
-guide rewards a real user and evidence.]_
+guide rewards a real user and evidence.]
 
 ## 2. Related work
 
@@ -72,8 +72,8 @@ for mobile inference [1].
 The sensor node is the second board. It is the part that makes the topology a
 real node→gateway→cloud system: two sensor types on the node, two or more on
 the gateway. At the time of writing the node board is in transit; the gateway
-and cloud paths are complete and measured. _[Update this paragraph when the
-node is fitted, with the measured frame rate and delivery rate.]_
+and cloud paths are complete and measured. [Update this paragraph when the
+node is fitted, with the measured frame rate and delivery rate.]
 
 ### 3.2 Gateway
 
@@ -184,9 +184,9 @@ Quantitative results:
 | Metric | Method | Result |
 |---|---|---|
 | Control-path latency | admin status command → device ack, `scripts/metrics.mjs` | **11.7 ms mean**, 4.5 min, 56.2 max, n=8 (fake board, localhost) |
-| 24 h soak | `scripts/soak_test.mjs`, 30 s samples | running; _[fill: success %, online %, uptime resets]_ |
-| Telemetry freshness | soak `telemetry_age_s` | _[fill: max age]_ |
-| AI accuracy | 60 labelled frames from `/camera` | _[fill: precision / recall]_ |
+| 24 h soak | `scripts/soak_test.mjs`, 30 s samples | running; [fill: success %, online %, uptime resets] |
+| Telemetry freshness | soak `telemetry_age_s` | [fill: max age] |
+| AI accuracy | 60 labelled frames from `/camera` | [fill: precision / recall] |
 | Lock stroke | bench sweep, 6 pulses | opens ~900 ms after energise, re-latches ~1.35 s after release |
 
 The control-path number is a lower bound: it includes the relay queue, the
@@ -215,10 +215,10 @@ gateway.
 
 | Member | Role | Part |
 |---|---|---|
-| _[name]_ | System Architect & Integration + PM/Test Lead | plan, architecture, test plan, metrics, report |
-| _[name]_ | Embedded Developer (Sensor Node) | node firmware, UART, wiring, delivery rate |
-| _[name]_ | Embedded Developer (Gateway & Cloud) | firmware, PIN store, protocol, relay, ThingSpeak |
-| _[name]_ | UI/UX & Dashboard | dashboard, camera page, courier terminal, alerts |
+| [name] | System Architect & Integration + PM/Test Lead | plan, architecture, test plan, metrics, report |
+| [name] | Embedded Developer (Sensor Node) | node firmware, UART, wiring, delivery rate |
+| [name] | Embedded Developer (Gateway & Cloud) | firmware, PIN store, protocol, relay, ThingSpeak |
+| [name] | UI/UX & Dashboard | dashboard, camera page, courier terminal, alerts |
 
 Each member's notes, file map and verification are in `docs/ownership/`; the
 commit history records the split from 5 December 2026.
