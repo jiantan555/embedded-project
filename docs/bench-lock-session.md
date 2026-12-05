@@ -258,7 +258,10 @@ keys (`4 P A Q D`) now need a second press within 5 s, live mode logs
 `[live] key 'x' ignored; press S first`, and the LCD shows the same.
 
 The RGB now shows the whole box, not just typing: the priority table and the
-trigger for every state are in [`docs/led-states.md`](led-states.md).
+trigger for every state are in [`docs/led-states.md`](led-states.md). The bench
+live loop also uses a **1 s** poll window (`Protocol::setPollWait(1)`), so `S`
+is read within about a second instead of up to twenty; production keeps the
+compile-time 20 s.
 
 Measured with the physical keypad: the 1200 ms attempt did not move the bolt,
 the 1800 ms fallback opened it at 1210 ms.

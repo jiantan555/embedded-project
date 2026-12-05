@@ -12,6 +12,10 @@ class Protocol {
   void begin(PinStore *store);
   void tick();
 
+  // Long-poll window. Production keeps the compile-time 20 s; the bench
+  // shortens it so a keypress is not stranded inside a blocking GET.
+  void setPollWait(uint8_t seconds);
+
   // Best-effort telemetry POST. Never blocks longer than a few seconds and
   // silently gives up when the relay is unreachable: reporting must not
   // delay a queued command or an actuation cutoff.
@@ -40,6 +44,8 @@ class Protocol {
   // Dedupe ring
   String dedupe_[CMD_DEDUPE_SLOTS];
   uint8_t dedupe_index_ = 0;
+
+  uint8_t poll_wait_s_ = POLL_WAIT_S;
 
   void poll();
   void dispatch(const String &id, const String &type, const String &payload_json);

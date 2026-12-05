@@ -118,6 +118,8 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
   `docs/fsm-diagram.html` — แก้ที่ `docs/fsm/*.dot` แล้วรัน
   `node scripts/build_fsm_diagrams.mjs`
 - testbench menu: `C` ฝา/แสง, `G` gyro, `T` ทดสอบไซเรน, `V` ปิดเสียง/ล้าง alarm
+- live mode บนเบนช์ใช้ poll window 1 s (`Protocol::setPollWait(1)`) ทำให้กด `S`
+  ออกได้ภายใน ~1 วินาที; production ยังใช้ 20 s ตาม `POLL_WAIT_S`
 - คาลิเบรต LDR ด้วย `C` (เปิด/ปิดฝาให้ครบ) แล้วตั้ง `BOARD_LDR_THRESHOLD`
   ให้อยู่กลางช่วง min/max; ถ้าค่าสองฝั่งชิดกันเกินไป ให้ใส่ 10k เป็น divider
   แล้วตั้ง `BOARD_LDR_USE_PULLUP` เป็น 0

@@ -1160,9 +1160,13 @@ void enterLive() {
   }
   relayWrite(false);
   protocol.begin(&pinStore);
+  // The bench has no battery to protect: a 1 s window keeps S responsive
+  // instead of stranding the keypress inside a 20 s HTTP GET.
+  protocol.setPollWait(1);
   mode = MODE_LIVE;
   sensors.setPinState(PinLedState::Live);
   Serial.println("[live] long-polling; trigger issue/verify/unlock from admin or Telegram");
+  Serial.println("[live] bench poll window 1 s (production keeps 20 s)");
   Serial.println("[live] the relay can actuate the solenoid in this mode; S stops (after the poll)");
   lcdShow("Live protocol", "S = stop");
 }

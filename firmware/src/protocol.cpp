@@ -21,8 +21,8 @@ String relayBaseUrl() {
   return base;
 }
 
-String commandUrl() {
-  return relayBaseUrl() + "/api/v1/box/" + BOX_ID + "/commands?wait=" + String(POLL_WAIT_S);
+String commandUrl(uint8_t wait_s) {
+  return relayBaseUrl() + "/api/v1/box/" + BOX_ID + "/commands?wait=" + String(wait_s);
 }
 
 String ackUrl() {
@@ -56,6 +56,18 @@ void Protocol::begin(PinStore *store) {
   for (uint8_t i = 0; i < CMD_DEDUPE_SLOTS; i++) {
     dedupe_[i] = "";
   }
+}
+
+void Protocol::setPollWait(uint8_t seconds) {
+  // A zero-second wait would turn the long-poll into a busy loop; 30 s is
+  // already the HTTP timeout, so anything longer cannot be held by the relay.
+  if (seconds < 1) {
+    seconds = 1;
+  }
+  if (seconds > 30) {
+    seconds = 30;
+  }
+  poll_wait_s_ = seconds;
 }
 
 void Protocol::tick() {
@@ -152,7 +164,7 @@ bool Protocol::postTelemetry(const String &json) {
 
 void Protocol::poll() {
   String body;
-  const int code = httpGet(commandUrl(), body);
+  const int code = httpGet(commandUrl(poll_wait_s_), body);
   if (code != 200) {
     if (code > 0) {
       Serial.printf("[relay] poll HTTP %d\n", code);
