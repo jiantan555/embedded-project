@@ -11,53 +11,67 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#0b1514;color:var(--ink);
-    font-family:"Segoe UI",system-ui,-apple-system,"Noto Sans Thai",sans-serif}
+    font-family:Sarabun,"Segoe UI",system-ui,-apple-system,"Noto Sans Thai",sans-serif}
   .deck{position:relative;width:100vw;height:100vh;display:grid;place-items:center;overflow:hidden}
   .slide{display:none;width:min(96vw,1280px);aspect-ratio:16/9;background:var(--paper);
-    border-radius:10px;padding:52px 64px;position:relative;overflow:hidden;
+    border-radius:8px;padding:34px 46px 30px;position:relative;overflow:hidden;
     box-shadow:0 20px 60px rgba(0,0,0,.45)}
   .slide.on{display:flex;flex-direction:column}
-  .eyebrow{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);
-    font-weight:700;margin:0 0 10px}
-  h1{font-size:54px;line-height:1.05;margin:0 0 14px;letter-spacing:-.02em}
-  h2{font-size:38px;line-height:1.1;margin:0 0 10px;letter-spacing:-.015em}
-  h3{font-size:21px;margin:0 0 6px}
-  p,li{font-size:20px;line-height:1.45;color:var(--ink)}
-  .lede{font-size:24px;color:var(--muted);max-width:60ch}
-  .small{font-size:16px;color:var(--muted)}
-  .tiny{font-size:14px;color:var(--muted)}
-  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-  .row{display:flex;gap:22px;align-items:stretch}
+  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);
+    font-weight:700;margin:0 0 6px}
+  h1{font-size:44px;line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}
+  h2{font-size:29px;line-height:1.12;margin:0 0 8px;letter-spacing:-.015em}
+  h3{font-size:16px;margin:0 0 4px}
+  p,li{font-size:15.5px;line-height:1.4;color:var(--ink);margin:0 0 5px}
+  .lede{font-size:19px;color:var(--muted);max-width:64ch}
+  .small{font-size:13.2px;line-height:1.38;color:var(--ink)}
+  .tiny{font-size:11.5px;line-height:1.35;color:var(--muted)}
+  .mono{font-family:Consolas,"Liberation Mono",monospace}
+  .row{display:flex;gap:16px;align-items:stretch}
   .col{flex:1;min-width:0}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  .card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:18px 20px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:7px;padding:11px 13px}
   .card.teal{border-color:#99f6e4;background:#f0fdfa}
   .card.amber{border-color:#fcd34d;background:#fffbeb}
-  .pill{display:inline-block;font-size:14px;font-weight:700;padding:3px 10px;
-    border-radius:999px;background:var(--teal2);color:var(--teal);margin-bottom:10px}
+  .card.red{border-color:#fca5a5;background:#fef2f2}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;
+    border-radius:999px;background:var(--teal2);color:var(--teal);margin-bottom:6px}
   .pill.red{background:#fee2e2;color:var(--red)}
   .pill.amber{background:#fef3c7;color:var(--amber)}
-  .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .node{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:12px 14px;min-width:0}
-  .node b{display:block;font-size:17px}
-  .node span{font-size:14px;color:var(--muted)}
-  .arrow{color:var(--teal);font-size:24px;font-weight:700}
-  .big{font-size:66px;font-weight:800;letter-spacing:-.03em;color:var(--teal);line-height:1}
-  .unit{font-size:18px;color:var(--muted);font-weight:600}
-  table{border-collapse:collapse;width:100%;font-size:18px}
-  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-size:14px;letter-spacing:.06em;text-transform:uppercase}
-  .foot{position:absolute;left:64px;right:64px;bottom:20px;display:flex;justify-content:space-between;
-    font-size:13px;color:#8aa19d}
-  .num{position:absolute;right:30px;top:22px;font-size:13px;color:#9db3af}
-  .hint{position:fixed;left:14px;bottom:10px;color:#5f7a76;font-size:12px}
+  .pill.gray{background:#e5e7eb;color:#374151}
+  .flow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .node{border:1.3px solid var(--line);background:#fff;border-radius:6px;padding:7px 9px}
+  .node b{display:block;font-size:13.5px}
+  .node span{font-size:11px;color:var(--muted)}
+  .arrow{color:var(--teal);font-size:18px;font-weight:700}
+  .big{font-size:46px;font-weight:800;letter-spacing:-.03em;color:var(--teal);line-height:1}
+  .unit{font-size:14px;color:var(--muted);font-weight:600}
+  table{border-collapse:collapse;width:100%;font-size:12.8px;line-height:1.3}
+  th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;background:#eef4f2}
+  .ok{color:#0f766e;font-weight:700}
+  .warn{color:#b45309;font-weight:700}
+  .no{color:#b91c1c;font-weight:700}
+  .fig{background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px;text-align:center}
+  .fig img{width:100%;height:auto;display:block}
+  .takeaway{margin-top:auto;background:#0f4c46;color:#e8f7f4;border-radius:6px;padding:9px 12px;font-size:13.2px;line-height:1.35}
+  .takeaway b{color:#99f6e4}
+  .code{font-family:Consolas,"Liberation Mono",monospace;font-size:11.5px;line-height:1.35;
+    background:#f4f7f6;border:1px solid #d7e3e0;border-radius:6px;padding:8px 10px;white-space:pre-wrap}
+  .foot{position:absolute;left:46px;right:46px;bottom:12px;display:flex;justify-content:space-between;
+    font-size:10.5px;color:#8aa19d}
+  .num{position:absolute;right:24px;top:14px;font-size:10.5px;color:#9db3af}
+  .hint{position:fixed;left:14px;bottom:10px;color:#5f7a76;font-size:11px}
   .kbd{border:1px solid #2f4a46;border-bottom-width:2px;border-radius:4px;padding:1px 6px;font-family:monospace}
+  .list{margin:0;padding-left:16px}
+  .list li{margin:0 0 3px}
   @media print{
     html,body{background:#fff}
     .deck{display:block;height:auto;overflow:visible}
-    .slide,.slide.on{display:flex;flex-direction:column;width:100%;height:100vh;aspect-ratio:auto;box-shadow:none;
-      border-radius:0;page-break-after:always;padding:40px 52px}
+    .slide,.slide.on{display:flex;flex-direction:column;width:100%;height:100vh;aspect-ratio:auto;
+      box-shadow:none;border-radius:0;page-break-after:always;padding:30px 42px}
     .hint{display:none}
   }
   @page{size:338.67mm 190.5mm;margin:0}
@@ -66,155 +80,435 @@
 <body>
 <div class="deck">
 
+  <!-- 1 -->
   <section class="slide on">
     <p class="eyebrow">Embedded System (CEDT) · Final Project 2026</p>
     <h1>Smart Parcel Box</h1>
-    <p class="lede">One-time PIN, face gate, and an audit trail for the last metre of delivery.</p>
-    <div class="row" style="margin-top:26px">
-      <div class="col card teal"><h3>Board</h3><p class="small">ESP32-S3: PIN store, sensors, relay, lock</p></div>
-      <div class="col card"><h3>Relay</h3><p class="small">Node.js: queue, ack, Telegram, cloud mirror</p></div>
-      <div class="col card"><h3>UI</h3><p class="small">Owner console + phone camera verdict</p></div>
+    <p class="lede">A one-time PIN from Telegram, gated by a fresh face check, with an audit trail for every unlock and tamper event.</p>
+    <div class="g4" style="margin-top:18px">
+      <div class="card teal"><h3>Board</h3><p class="tiny">ESP32-S3: PIN store, sensors, relay, lock</p></div>
+      <div class="card"><h3>Relay</h3><p class="tiny">Node.js: queue, ack, SQLite, Telegram, ThingSpeak</p></div>
+      <div class="card"><h3>Camera</h3><p class="tiny">Phone browser: MediaPipe face verdict</p></div>
+      <div class="card"><h3>Dashboard</h3><p class="tiny">Next.js owner console and alerts</p></div>
     </div>
-    <p class="tiny" style="margin-top:auto">_[names + student IDs]_ · github.com/jiantan555/embedded-project</p>
-    <span class="num">1 / 10</span>
+    <div class="card" style="margin-top:16px">
+      <p class="small" style="margin:0"><b>Members:</b> [name · ID] · [name · ID] · [name · ID] · [name · ID]<br>
+      <b>Repository:</b> <span class="mono">github.com/jiantan555/embedded-project</span> · public, 4 members</p>
+    </div>
+    <span class="num">1 / 19</span>
   </section>
 
+  <!-- 2 -->
   <section class="slide">
     <p class="eyebrow">Problem</p>
     <h2>The last metre is unguarded</h2>
-    <div class="grid3" style="margin-top:8px">
-      <div class="card amber"><h3>Left at the door</h3><p class="small">Couriers leave parcels in lobbies and fences. Anyone can pick them up.</p></div>
-      <div class="card amber"><h3>No proof</h3><p class="small">The owner cannot tell whether the right person opened the box, or when.</p></div>
-      <div class="card amber"><h3>Shared mailrooms</h3><p class="small">Access to the room is not access control for each parcel.</p></div>
+    <div class="g3">
+      <div class="card amber"><h3>Left at the door</h3><p class="small">Couriers leave parcels in lobbies, fences and corridors. Anyone with building access can take them.</p></div>
+      <div class="card amber"><h3>No proof</h3><p class="small">The owner cannot tell who opened the box, when, or whether the parcel was placed inside.</p></div>
+      <div class="card amber"><h3>Shared mailrooms</h3><p class="small">Access to the room is not access control for each parcel, and there is no per-delivery secret.</p></div>
     </div>
-    <p class="lede" style="margin-top:18px">One household, one box, many couriers. The secret must be short-lived and the handover must be observable.</p>
-    <span class="num">2 / 10</span>
+    <div class="g2" style="margin-top:14px">
+      <div class="card"><h3>Target user</h3><p class="small">One household or a small dorm floor: one box, one owner, many couriers. [Replace with the real problem owner and one sentence of evidence.]</p></div>
+      <div class="card"><h3>What “done” means</h3><p class="small">Courier opens once without meeting the owner · a stranger cannot open it · the owner gets evidence for every attempt and every forced opening.</p></div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> the problem is the handover, not the address.</p>
+    <span class="num">2 / 19</span>
   </section>
 
+  <!-- 3 -->
+  <section class="slide">
+    <p class="eyebrow">Solution</p>
+    <h2>Four guarantees, one box</h2>
+    <div class="g4">
+      <div class="card teal"><h3>1 · PIN authority</h3><p class="small">The board creates, hashes and verifies the PIN. The relay never stores it, the dashboard never shows it.</p></div>
+      <div class="card teal"><h3>2 · Face gate</h3><p class="small">A fresh face verdict is required before the PIN is consumed. No face or a stale verdict fails closed.</p></div>
+      <div class="card teal"><h3>3 · Real delivery</h3><p class="small">Every command has an id, a TTL, an ack and board-side dedupe. Duration is clamped on both sides.</p></div>
+      <div class="card teal"><h3>4 · Evidence</h3><p class="small">Unlock, failed attempts, tamper and emergency events reach the dashboard, Telegram and ThingSpeak.</p></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Scope of this build</h3>
+      <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The sensor node board is in transit; the gateway and cloud paths are complete and measured.</p>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> four guarantees, each with a fail-closed rule.</p>
+    <span class="num">3 / 19</span>
+  </section>
+
+  <!-- 4 -->
   <section class="slide">
     <p class="eyebrow">Architecture</p>
     <h2>Node → gateway → relay → dashboard</h2>
-    <div class="flow" style="margin-top:14px">
-      <div class="node"><b>Sensor node</b><span>DHT22 · PIR</span></div><span class="arrow">→</span>
-      <div class="node"><b>Gateway · ESP32-S3</b><span>LDR · MPU6050 · keypad · relay · PIN</span></div><span class="arrow">→</span>
-      <div class="node"><b>Relay · Node.js</b><span>queue · ack · SQLite · Telegram · ThingSpeak</span></div><span class="arrow">→</span>
-      <div class="node"><b>Dashboard</b><span>owner console</span></div>
+    <div style="display:grid;grid-template-columns:1.35fr .85fr;gap:16px;align-items:start;margin-top:4px">
+      <div class="fig"><img src="architecture.png" alt="System architecture"></div>
+      <div>
+        <div class="card"><h3>Data plane</h3><p class="small">The node sends temperature and motion over UART. The gateway owns the sensors, the PIN, the relay and the lock.</p></div>
+        <div class="card" style="margin-top:9px"><h3>Control plane</h3><p class="small">HTTPS long-poll: the relay queues a command, the board acks with the real duration, and the dashboard only shows “unlocked” after that ack.</p></div>
+        <div class="card" style="margin-top:9px"><h3>Verdict plane</h3><p class="small">The phone posts a boolean face verdict to the relay; the board reads it back and refuses the PIN if it is missing or stale.</p></div>
+      </div>
     </div>
-    <div class="row" style="margin-top:18px">
-      <div class="col card teal"><h3>Closed loop</h3><p class="small">Phone camera posts a fresh face verdict; the board refuses the PIN without it.</p></div>
-      <div class="col card"><h3>Authority split</h3><p class="small">The board owns the PIN. The relay sees it once, in transit, and keeps nothing.</p></div>
-    </div>
-    <span class="num">3 / 10</span>
+    <span class="num">4 / 19</span>
   </section>
 
+  <!-- 5 -->
+  <section class="slide">
+    <p class="eyebrow">Security model</p>
+    <h2>Who sees what</h2>
+    <table>
+      <thead><tr><th style="width:15%">Part</th><th>Sees</th><th>Stores</th><th>Never</th></tr></thead>
+      <tbody>
+        <tr><td><b>Board</b></td><td>The PIN in clear only during entry; the hash at rest</td><td>PBKDF2-HMAC-SHA256 hash in NVS</td><td>The PIN in logs or serial output</td></tr>
+        <tr><td><b>Relay</b></td><td>The PIN once in transit (<span class="mono">pin-notification</span>, <span class="mono">verify_pin</span>)</td><td>Commands, acks, events, telemetry</td><td>The PIN, image bytes, tokens in logs</td></tr>
+        <tr><td><b>Dashboard</b></td><td>Device state, events, stats</td><td>Nothing sensitive</td><td>The PIN</td></tr>
+        <tr><td><b>Camera</b></td><td>Video frames in the phone</td><td>Nothing on the server</td><td>Frames uploaded; only a boolean is posted</td></tr>
+      </tbody>
+    </table>
+    <div class="g2" style="margin-top:12px">
+      <div class="card teal"><h3>Why split authority</h3><p class="small">A compromised relay yields no usable PIN. A leaked log cannot open the box. A stale “face present” cannot be replayed because the verdict has a 10 s freshness window.</p></div>
+      <div class="card"><h3>Transport and auth</h3><p class="small">Device requests carry <span class="mono">X-Device-Token</span>; the link uses TLS with a pinned root CA when enabled. Admin routes use a session or bearer token with CSRF on cookie actions.</p></div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> the relay can queue commands, but it cannot become the master key.</p>
+    <span class="num">5 / 19</span>
+  </section>
+
+  <!-- 6 -->
   <section class="slide">
     <p class="eyebrow">PIN lifecycle</p>
     <h2>One use, one hop, no copy</h2>
-    <div class="flow" style="margin-top:16px">
-      <div class="node"><b>1 · Board</b><span>generate + PBKDF2 hash → NVS</span></div><span class="arrow">→</span>
-      <div class="node"><b>2 · Relay</b><span>pin-notification, forwarded once</span></div><span class="arrow">→</span>
+    <div class="flow" style="margin:4px 0 10px">
+      <div class="node"><b>1 · Board</b><span>generate 6 digits · PBKDF2 → NVS</span></div><span class="arrow">→</span>
+      <div class="node"><b>2 · Relay</b><span>pin-notification · forwarded once</span></div><span class="arrow">→</span>
       <div class="node"><b>3 · Telegram</b><span>owner / courier</span></div>
     </div>
-    <div class="grid2" style="margin-top:18px">
-      <div class="card"><h3>Guarantees</h3><p class="small">Single use · expiry · 3-failure lockout · never stored by the relay · never shown in the dashboard.</p></div>
-      <div class="card"><h3>Why</h3><p class="small">A compromised relay cannot reveal a usable PIN, and a leaked log cannot open the box.</p></div>
+    <div class="g2">
+      <div class="card">
+        <h3>Policy on the board</h3>
+        <ul class="list small">
+          <li>Single use; a second verify is refused.</li>
+          <li>TTL from the issue command; expiry uses SNTP time.</li>
+          <li>Three wrong attempts → 5-minute lockout.</li>
+          <li>Revoke is a command; the hash is cleared, no plaintext exists.</li>
+          <li>PBKDF2-HMAC-SHA256, per-issue random salt.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>What the relay can and cannot do</h3>
+        <ul class="list small">
+          <li>Can queue issue/verify/revoke and deliver the PIN to Telegram once.</li>
+          <li>Cannot reconstruct the PIN from state, events or telemetry.</li>
+          <li>Cannot unlock by itself: the board verifies locally.</li>
+          <li>The dashboard is a viewer; it never receives the PIN.</li>
+        </ul>
+      </div>
     </div>
-    <span class="num">4 / 10</span>
+    <p class="tiny" style="margin-top:8px">Known gap: the demo live mode does not run SNTP, so expiry is demonstrated from menu <span class="mono">0</span>, not during a live unlock.</p>
+    <p class="takeaway"><b>Takeaway:</b> the PIN exists in clear only on the board, only during entry.</p>
+    <span class="num">6 / 19</span>
   </section>
 
+  <!-- 7 -->
   <section class="slide">
-    <p class="eyebrow">Unlock flow</p>
-    <h2>PIN + fresh face + clamped pulse</h2>
-    <div class="flow" style="margin-top:14px">
-      <div class="node"><b>PIN</b><span>keypad or phone</span></div><span class="arrow">→</span>
-      <div class="node"><b>Face</b><span>fresh ≤10 s</span></div><span class="arrow">→</span>
-      <div class="node"><b>Verify</b><span>local, PBKDF2</span></div><span class="arrow">→</span>
-      <div class="node"><b>Pulse</b><span>1000–8000 ms</span></div><span class="arrow">→</span>
-      <div class="node"><b>Ack</b><span>real duration</span></div>
+    <p class="eyebrow">Unlock sequence</p>
+    <h2>Seven steps from PIN to bolt</h2>
+    <table>
+      <thead><tr><th style="width:5%">#</th><th style="width:30%">Step</th><th>What happens</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>PIN entry</td><td>Keypad on the box, or the phone terminal at <span class="mono">?relay_api=…</span>; the digits are masked.</td></tr>
+        <tr><td>2</td><td>Camera wake</td><td>The board posts <span class="mono">pin_entry</span>; the <span class="mono">/camera</span> page turns its stream on (keep it open when using the phone terminal).</td></tr>
+        <tr><td>3</td><td>Face verdict</td><td>MediaPipe posts <span class="mono">face_present</span> every ~3 s; the board accepts only a verdict ≤10 s old.</td></tr>
+        <tr><td>4</td><td>Local verify</td><td>PBKDF2 over the entered PIN, constant-time compare against NVS; single-use and lockout checks.</td></tr>
+        <tr><td>5</td><td>Clamp</td><td>Duration is clamped to 1000–8000 ms on both relay and board; the coil is never held longer.</td></tr>
+        <tr><td>6</td><td>Ack</td><td>The board replies with <span class="mono">status: ok</span> and the real duration; duplicates are ignored by command id.</td></tr>
+        <tr><td>7</td><td>Evidence</td><td>Dashboard shows unlocked only after the ack; Telegram receives the unlock event.</td></tr>
+      </tbody>
+    </table>
+    <div class="g3" style="margin-top:10px">
+      <div class="card teal"><p class="small" style="margin:0"><b>11.7 ms</b> control-path latency, n=8 (relay/link, fake board)</p></div>
+      <div class="card"><p class="small" style="margin:0"><b>~900 ms</b> bolt opens · <b>~1.35 s</b> re-latch (bench)</p></div>
+      <div class="card amber"><p class="small" style="margin:0"><b>Fail closed</b> on no face, stale verdict, timeout or Wi-Fi loss</p></div>
     </div>
-    <div class="grid2" style="margin-top:20px">
-      <div class="card teal"><h3>Fail closed</h3><p class="small">No face, stale verdict, timeout, no Wi-Fi → no unlock. The PIN is not consumed.</p></div>
-      <div class="card"><h3>No double fire</h3><p class="small">Unique command id + TTL + board-side dedupe + ack.</p></div>
-    </div>
-    <span class="num">5 / 10</span>
+    <p class="takeaway"><b>Takeaway:</b> every link in the unlock chain can refuse.</p>
+    <span class="num">7 / 19</span>
   </section>
 
+  <!-- 8 -->
+  <section class="slide">
+    <p class="eyebrow">Protocol</p>
+    <h2>Commands that cannot fire twice</h2>
+    <div style="display:grid;grid-template-columns:1.15fr .85fr;gap:14px">
+      <div class="code">GET  /api/v1/devices/{id}/commands?wait=1
+→ {"command":{"id":"c_…","type":"verify_pin",
+             "payload":{"pin":"******"}}}
+
+POST /api/v1/devices/{id}/ack
+← {"command_id":"c_…","status":"ok",
+   "result":{"pin_ok":true,"duration_ms":1400}}
+
+POST /api/v1/devices/{id}/telemetry
+← {"uptime_s":42,"rssi":-55,"door_open":false,
+   "lock_engaged":true,"pin_active":true,
+   "event":"heartbeat"}</div>
+      <div>
+        <div class="card"><h3>Exactly once</h3><p class="small">Unique command id + 60 s TTL + board-side dedupe. A retry or a relay restart cannot pulse the lock twice.</p></div>
+        <div class="card" style="margin-top:9px"><h3>Honest duration</h3><p class="small">The ack carries the duration the board actually fired. The UI never invents “unlocked”.</p></div>
+        <div class="card" style="margin-top:9px"><h3>Bounded memory</h3><p class="small">Telemetry allowed fields only; an 8-entry ring buffers while offline and flushes on reconnect. Acks are not buffered — they fail closed.</p></div>
+      </div>
+    </div>
+    <span class="num">8 / 19</span>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide">
+    <p class="eyebrow">AI component</p>
+    <h2>Face verdict, not face recognition</h2>
+    <div class="g2">
+      <div class="card">
+        <h3>How it works</h3>
+        <ul class="list small">
+          <li>MediaPipe BlazeFace (float16, GPU delegate) in the phone browser.</li>
+          <li>Detection confidence ≥ 0.6; a boolean is posted every ~3 s.</li>
+          <li>The board reads the latest verdict from the relay; only a fresh, present verdict allows the PIN.</li>
+          <li>No image is uploaded to the server; frames stay in the phone.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Why it is a closed loop</h3>
+        <ul class="list small">
+          <li>Verdict → PIN acceptance → relay pulse. The AI output changes a physical decision.</li>
+          <li>Missing page, camera denied, stale verdict or network error → no unlock; the PIN is not consumed.</li>
+          <li>It is not on the MCU, so <b>E7 is not claimed</b>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card teal" style="margin-top:12px"><p class="small" style="margin:0"><b>Threat model:</b> a photo held up to the camera passes this check. It is presence detection, not identity. Identity would need a second factor or a stronger model; the PIN remains the secret.</p></div>
+    <p class="takeaway"><b>Takeaway:</b> presence is not identity; the PIN remains the secret.</p>
+    <span class="num">9 / 19</span>
+  </section>
+
+  <!-- 10 -->
   <section class="slide">
     <p class="eyebrow">Reliability</p>
     <h2>What happens when it breaks</h2>
     <table>
-      <thead><tr><th>Failure</th><th>Behaviour</th></tr></thead>
+      <thead><tr><th style="width:26%">Failure</th><th>Behaviour</th></tr></thead>
       <tbody>
-        <tr><td>Relay down</td><td>Dashboard offline; board keeps polling; recovers without reboot</td></tr>
-        <tr><td>Wi-Fi loss</td><td>Lock stays closed; telemetry buffered and flushed on reconnect</td></tr>
-        <tr><td>Duplicate command</td><td>Ignored by command id; the lock fires once</td></tr>
-        <tr><td>Bad duration</td><td>Clamped to 1000–8000 ms on both relay and board</td></tr>
-        <tr><td>Power loss</td><td>Relay inactive at boot; PIN hash survives in NVS</td></tr>
+        <tr><td>Relay down</td><td>Dashboard goes offline; the board keeps polling and recovers without a reboot.</td></tr>
+        <tr><td>Wi-Fi loss</td><td>Lock stays closed; telemetry is buffered in an 8-entry ring and flushed on reconnect.</td></tr>
+        <tr><td>Duplicate command</td><td>Ignored by command id; the lock fires once.</td></tr>
+        <tr><td>Bad duration</td><td>Clamped to 1000–8000 ms on both relay and board.</td></tr>
+        <tr><td>Power loss</td><td>Relay inactive at boot; the PIN hash survives in NVS.</td></tr>
+        <tr><td>Stale face verdict</td><td>Refused; the PIN is not consumed.</td></tr>
+        <tr><td>Sensor node unplugged</td><td>Gateway marks the node offline after the timeout and keeps working (node integration pending).</td></tr>
       </tbody>
     </table>
-    <p class="small" style="margin-top:14px">Long-poll instead of MQTT: no inbound port, no broker, and a held GET returns the instant a command is queued.</p>
-    <span class="num">6 / 10</span>
+    <div class="card" style="margin-top:10px"><p class="small" style="margin:0"><b>Why long-poll instead of MQTT:</b> no inbound port, no broker, and a held GET returns the instant a command is queued. The demo window is 1 s; the headless image uses 20 s. Command latency is not the window size.</p></div>
+    <p class="takeaway"><b>Takeaway:</b> a failure makes the box stay closed, not open.</p>
+    <span class="num">10 / 19</span>
   </section>
 
+  <!-- 11 -->
   <section class="slide">
     <p class="eyebrow">Hardware</p>
     <h2>ESP32-S3, relay, XG-07E</h2>
-    <div class="grid2" style="margin-top:12px">
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:start">
       <div class="card">
-        <h3>Wiring that worked</h3>
-        <p class="small mono" style="line-height:1.7">PSU +5V → relay VCC / lock red<br>PSU − = relay GND = ESP32 GND<br>relay IN ← GPIO47 (open drain)<br>lock yellow → GPIO11 (closed = locked)<br>1N4007 across the coil</p>
+        <h3>Pin map (demo image)</h3>
+        <table style="font-size:11.6px">
+          <tbody>
+            <tr><td>Relay IN</td><td class="mono">GPIO47 · open drain</td></tr>
+            <tr><td>Lock sense</td><td class="mono">GPIO11 · ISR on CHANGE</td></tr>
+            <tr><td>Lid / light</td><td class="mono">GPIO1 (LDR, internal pull-up)</td></tr>
+            <tr><td>IMU</td><td class="mono">GPIO9/10 · 0x68 (MPU6050)</td></tr>
+            <tr><td>Keypad ribbon</td><td class="mono">J1 4–12 → GPIO4/5/6/7/15/16/17/18/8</td></tr>
+            <tr><td>Siren / LEDs</td><td class="mono">GPIO12 · 38/39/40 · 41</td></tr>
+          </tbody>
+        </table>
       </div>
-      <div class="card">
-        <h3>Measured</h3>
-        <p class="small">Bolt opens ~900 ms after energise · re-latches ~1.35 s after release · 1200 ms is marginal · demo uses 1400/1400/1800 ms.</p>
-        <p class="small" style="margin-top:8px">No LCD fitted: menu runs on serial, PIN entry from the phone terminal; the firmware treats the LCD as optional.</p>
+      <div>
+        <div class="card"><h3>Wiring that worked</h3><p class="small mono" style="margin:0">PSU +5 V → relay VCC / lock red<br>PSU − = relay GND = ESP32 GND<br>relay IN ← GPIO47 (open drain)<br>lock yellow → GPIO11 (closed = locked)<br>1N4007 across the coil</p></div>
+        <div class="card" style="margin-top:8px"><h3>Measured</h3><p class="small" style="margin:0">Bolt opens ~900 ms after energise; re-latches ~1.35 s after release. 1200 ms is marginal; the demo uses 1400/1400/1800 ms and skips a retry until the bolt re-latches.</p></div>
+        <div class="card amber" style="margin-top:8px"><h3>No LCD fitted</h3><p class="small" style="margin:0">The firmware treats it as optional (<span class="mono">0x27</span> probe, <span class="mono">lcd_ok</span> gate). Menu runs on serial; PIN entry uses the phone terminal.</p></div>
       </div>
     </div>
-    <span class="num">7 / 10</span>
+    <p class="takeaway"><b>Takeaway:</b> the relay is open-drain because the 5 V module only half-turns on 3.3 V.</p>
+    <span class="num">11 / 19</span>
   </section>
 
+  <!-- 12 -->
   <section class="slide">
-    <p class="eyebrow">Cloud and dashboard</p>
-    <h2>Raw data leaves the laptop</h2>
-    <div class="row" style="margin-top:14px">
-      <div class="col card"><h3>ThingSpeak</h3><p class="small">Telemetry mirrored every 15 s: temperature, door, lock, RSSI, heap, uptime, PIN state, event. The PIN is never a field.</p></div>
-      <div class="col card"><h3>Owner console</h3><p class="small">Issue/revoke PIN, online state, unlock history, failed attempts, face verdict, emergency open (off by default).</p></div>
-      <div class="col card"><h3>Alerts</h3><p class="small">Telegram: PIN delivery, unlock, repeated failures, tamper.</p></div>
+    <p class="eyebrow">Cloud and UI</p>
+    <h2>What the owner sees</h2>
+    <div class="g3">
+      <div class="card"><h3>ThingSpeak</h3><p class="small">Raw telemetry mirror every ≥15 s: temperature, door, lock, RSSI, heap, uptime, PIN state, event. No PIN, no image.</p></div>
+      <div class="card"><h3>Dashboard</h3><p class="small">Issue/revoke PIN, online state, unlock history, failed attempts, face verdict, stats, emergency open (off by default).</p></div>
+      <div class="card"><h3>Telegram</h3><p class="small">PIN delivery once, unlock, repeated failures, tamper, emergency alert. The message never includes a stored PIN.</p></div>
     </div>
-    <div class="card teal" style="margin-top:18px"><h3>Camera</h3><p class="small">MediaPipe BlazeFace runs in the phone browser; frames stay there. Only <span class="mono">{face_present}</span> is posted, and the board accepts it only while fresh.</p></div>
-    <span class="num">8 / 10</span>
+    <div class="g2" style="margin-top:12px">
+      <div class="card teal"><h3>Demo path without a display</h3><p class="small">Phone terminal: <span class="mono">http://&lt;board-ip&gt;/?relay_api=http://&lt;laptop-ip&gt;:8012</span>. Start the static server with <span class="mono">#</span> on serial; keep <span class="mono">/camera</span> open.</p></div>
+      <div class="card"><h3>Privacy</h3><p class="small">Frames never leave the phone; only a boolean verdict reaches the relay. Evidence images are short-lived and contain no PIN. The relay stores no image bytes.</p></div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> raw data leaves the laptop; the secret does not.</p>
+    <span class="num">12 / 19</span>
   </section>
 
+  <!-- 13 -->
   <section class="slide">
-    <p class="eyebrow">Results</p>
-    <h2>Measured, not promised</h2>
-    <div class="row" style="margin-top:10px">
-      <div class="col card teal"><div class="big">11.7<span class="unit"> ms</span></div><p class="small">control-path latency, n=8 · 4.5 min / 56.2 max</p></div>
-      <div class="col card"><div class="big">24<span class="unit"> h</span></div><p class="small">soak running · success %, online %, uptime resets</p></div>
-      <div class="col card"><div class="big">_%</div><p class="small">face precision / recall on 60 labelled frames</p></div>
-    </div>
-    <table style="margin-top:16px">
-      <thead><tr><th>Test</th><th>Result</th></tr></thead>
+    <p class="eyebrow">Requirements · M1–M8</p>
+    <h2>Coverage and honest gaps</h2>
+    <table>
+      <thead><tr><th style="width:7%">#</th><th style="width:40%">Requirement</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>PIN single use, lockout, expiry</td><td>pass</td></tr>
-        <tr><td>Face gate: fresh / none / stale</td><td>fail closed · rehearse</td></tr>
-        <tr><td>Clamp 500 → 1000, 20000 → 8000</td><td>implemented both sides</td></tr>
-        <tr><td>Tamper → siren + event + Telegram</td><td>pass</td></tr>
+        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="warn">2 types on the gateway now; node board in transit (2 planned)</span></td></tr>
+        <tr><td>M2</td><td>≥1 actuator controlled by the system</td><td><span class="ok">Solenoid lock via relay GPIO47</span></td></tr>
+        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="warn">UART link designed; node pending</span></td></tr>
+        <tr><td>M4</td><td>AI output controls an actuator / decision (closed loop)</td><td><span class="ok">Face verdict gates the PIN and the unlock</span></td></tr>
+        <tr><td>M5</td><td>Raw data to cloud storage + dashboard</td><td><span class="warn">ThingSpeak mirror implemented; channel key pending</span></td></tr>
+        <tr><td>M6</td><td>Notification system</td><td><span class="ok">Telegram: PIN, unlock, failures, tamper</span></td></tr>
+        <tr><td>M7</td><td>Safety rules</td><td><span class="ok">5 V only, pulse clamp, timeout, no exposed mains</span></td></tr>
+        <tr><td>M8</td><td>Public repo, commits from every member</td><td><span class="ok">Public</span> · <span class="warn">4 members; ownership commits landing</span></td></tr>
       </tbody>
     </table>
-    <span class="num">9 / 10</span>
+    <p class="tiny" style="margin-top:8px">The two open items are hardware/keys, not design: fit the node and create the ThingSpeak channel. The report marks them as pending rather than claiming them.</p>
+    <p class="takeaway"><b>Takeaway:</b> the open items are hardware and a key, not a redesign.</p>
+    <span class="num">13 / 19</span>
   </section>
 
+  <!-- 14 -->
+  <section class="slide">
+    <p class="eyebrow">Embedded engineering depth · II′</p>
+    <h2>What we claim, what we do not</h2>
+    <table>
+      <thead><tr><th style="width:7%">#</th><th style="width:32%">Item</th><th>Evidence</th><th style="width:12%">Claim</th></tr></thead>
+      <tbody>
+        <tr><td>E1</td><td>RTOS multitasking</td><td>sensor task (prio 2), web task (prio 1), loop; I2C semaphore</td><td><span class="warn">partial</span></td></tr>
+        <tr><td>E2</td><td>Interrupt-driven I/O</td><td>lock sense GPIO11 ISR on CHANGE; deferred edge counter in <span class="mono">pollLockEdge()</span></td><td><span class="ok">2 pts</span></td></tr>
+        <tr><td>E3</td><td>Low power</td><td>no battery/deep sleep</td><td><span class="no">no</span></td></tr>
+        <tr><td>E4</td><td>Reliable communication</td><td>ack + id dedupe + TTL + 8-entry telemetry buffer; relay queues while offline</td><td><span class="warn">1–2 pts</span></td></tr>
+        <tr><td>E5</td><td>Security</td><td>TLS + pinned CA, <span class="mono">X-Device-Token</span>, no secrets committed</td><td><span class="ok">2 pts</span></td></tr>
+        <tr><td>E6</td><td>OTA update</td><td>not implemented</td><td><span class="no">no</span></td></tr>
+        <tr><td>E7</td><td>On-device AI</td><td>model runs on the phone, not the MCU</td><td><span class="no">no</span></td></tr>
+        <tr><td>E8</td><td>Low-level driver</td><td>MPU6050 at register level over I2C (<span class="mono">imuRead/imuWrite</span>)</td><td><span class="ok">2 pts</span></td></tr>
+      </tbody>
+    </table>
+    <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 = 6 points, plus 1–2 each from E1/E4 → 8–10 of 10. We do not claim E3, E6 or E7.</p>
+    <p class="takeaway"><b>Takeaway:</b> E2 + E5 + E8 are solid; E1/E4 can take the total to 10.</p>
+    <span class="num">14 / 19</span>
+  </section>
+
+  <!-- 15 -->
+  <section class="slide">
+    <p class="eyebrow">Results</p>
+    <h2>Measured, with the method attached</h2>
+    <div class="g4">
+      <div class="card teal"><div class="big">11.7<span class="unit"> ms</span></div><p class="tiny">control-path latency, n=8 · 4.5 min / 56.2 max (relay/link, fake board)</p></div>
+      <div class="card"><div class="big">900<span class="unit"> ms</span></div><p class="tiny">bolt opens; re-latches ~1.35 s (bench sweep)</p></div>
+      <div class="card"><div class="big">24<span class="unit"> h</span></div><p class="tiny">soak running · success %, online %, uptime resets</p></div>
+      <div class="card"><div class="big">_%</div><p class="tiny">face precision / recall on 60 labelled frames</p></div>
+    </div>
+    <div class="g2" style="margin-top:12px">
+      <div class="card">
+        <h3>Test matrix</h3>
+        <ul class="list small">
+          <li>Pass: safe boot, command+ack, PIN issue, single use, lockout, expiry, relay-down recovery, tamper, cloud mirror.</li>
+          <li>Rehearse: face fresh/none/stale, clamp values, Wi-Fi loss.</li>
+          <li>Pending: sensor node unplug.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Method</h3>
+        <ul class="list small">
+          <li>Latency: <span class="mono">scripts/metrics.mjs</span>, admin status → ack, mean/min/max/p95.</li>
+          <li>Soak: <span class="mono">scripts/soak_test.mjs</span>, 30 s samples, 24 h, CSV + summary.</li>
+          <li>Face accuracy: 30 face + 30 no-face frames, precision/recall.</li>
+          <li>Full matrix: <span class="mono">docs/test-plan.md</span>.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> 11.7 ms is a relay/link lower bound; the hardware run is next.</p>
+    <span class="num">15 / 19</span>
+  </section>
+
+  <!-- 16 -->
+  <section class="slide">
+    <p class="eyebrow">Team</p>
+    <h2>Roles, repository, AI declaration</h2>
+    <table>
+      <thead><tr><th style="width:18%">Member</th><th style="width:32%">Role</th><th>Owns</th></tr></thead>
+      <tbody>
+        <tr><td>[name]</td><td>System Architect & Integration + PM/Test Lead</td><td>plan, architecture, test plan, metrics, report</td></tr>
+        <tr><td>[name]</td><td>Embedded Developer (Sensor Node)</td><td>node firmware, UART, wiring, delivery rate</td></tr>
+        <tr><td>[name]</td><td>Embedded Developer (Gateway & Cloud)</td><td>firmware, PIN store, protocol, relay, ThingSpeak</td></tr>
+        <tr><td>[name]</td><td>UI/UX & Dashboard</td><td>dashboard, camera page, courier terminal, alerts</td></tr>
+      </tbody>
+    </table>
+    <div class="g2" style="margin-top:12px">
+      <div class="card teal"><h3>Evidence trail</h3><p class="small">Public repository, ownership notes and per-part verification in <span class="mono">docs/ownership/</span>. The commit split starts 5 Dec 2026; earlier history is AI-assisted and mixed.</p></div>
+      <div class="card"><h3>AI declaration (§4.6)</h3><p class="small">OpenCode with Claude and DeepSeek for implementation drafts, documentation and test scaffolding. Each member reviewed and can explain their own part; no member claims work they cannot defend.</p></div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> every part has an owner and a verification trail.</p>
+    <span class="num">16 / 19</span>
+  </section>
+
+  <!-- 17 -->
   <section class="slide">
     <p class="eyebrow">Close</p>
-    <h2>What is real, what is next</h2>
-    <div class="grid2" style="margin-top:10px">
-      <div class="card"><h3>Real today</h3><p class="small">PIN authority on the board · face-gated unlock · ack/dedupe/clamp · Telegram · tamper alarm · ThingSpeak mirror · measured latency and soak.</p></div>
-      <div class="card amber"><h3>Limits</h3><p class="small">Single box · sensor node in transit · AI on the phone, not the MCU · laptop relay · no OTA or low-power.</p></div>
+    <h2>Limits and next steps</h2>
+    <div class="g2">
+      <div class="card amber"><h3>Limits</h3><ul class="list small">
+        <li>One box; the relay is single-device by design.</li>
+        <li>Sensor node board in transit; M1/M3 not yet demonstrated.</li>
+        <li>Face model on the phone, not the MCU (E7 not claimed).</li>
+        <li>Relay runs on a laptop; no OTA, no low-power mode.</li>
+        <li>ThingSpeak channel key still to be created.</li>
+      </ul></div>
+      <div class="card teal"><h3>Next</h3><ul class="list small">
+        <li>Fit the node and rerun the same metrics on hardware.</li>
+        <li>Create the ThingSpeak channel and show the public row.</li>
+        <li>Repeat the latency/AI/soak numbers with the real board.</li>
+        <li>Move the relay to a small always-on gateway.</li>
+        <li>If time: OTA and a low-power node (E6/E3).</li>
+      </ul></div>
     </div>
-    <p class="lede" style="margin-top:18px">Next: fit the node, re-run the metrics on hardware, move the relay to an always-on gateway.</p>
-    <p class="small mono" style="margin-top:auto">github.com/jiantan555/embedded-project · docs/report.md</p>
-    <span class="num">10 / 10</span>
+    <p class="lede" style="margin-top:14px">The design choice worth defending: the board owns the PIN, and the cloud never becomes a master key.</p>
+    <p class="takeaway"><b>Takeaway:</b> the board owns the PIN, and the cloud never becomes a master key.</p>
+    <span class="num">17 / 19</span>
+  </section>
+
+  <!-- 18 -->
+  <section class="slide">
+    <p class="eyebrow">Backup · Q&amp;A</p>
+    <h2>Questions we expect</h2>
+    <div class="g2">
+      <div class="card"><h3>Why not MQTT?</h3><p class="small">No inbound port or broker; a held GET delivers immediately; ack + TTL + id dedupe give the same control semantics.</p></div>
+      <div class="card"><h3>What if the relay is compromised?</h3><p class="small">It holds no PIN, only hashes on the board; it can queue commands but the board still verifies locally and enforces single use.</p></div>
+      <div class="card"><h3>Why is the AI on the phone?</h3><p class="small">The camera is a phone in this build. The model is allowed off-MCU; E7 is not claimed. Moving it to an ESP32-CAM is a larger project.</p></div>
+      <div class="card"><h3>How do you know the ack is real?</h3><p class="small">The board sends the actual duration it fired; the dashboard only changes state after that ack, not on queueing.</p></div>
+      <div class="card"><h3>What happens on Wi-Fi loss?</h3><p class="small">Lock stays closed; telemetry buffers and flushes on reconnect; commands fail closed and the relay queues while the board is away.</p></div>
+      <div class="card"><h3>What is the scalability story?</h3><p class="small">The protocol carries <span class="mono">device_id</span>/<span class="mono">node_id</span>, but the relay is single-device; multi-box state is out of scope and honestly stated.</p></div>
+    </div>
+    <span class="num">18 / 19</span>
+  </section>
+
+  <!-- 19 -->
+  <section class="slide">
+    <p class="eyebrow">Backup · demo</p>
+    <h2>Seven-minute run sheet</h2>
+    <div class="g2">
+      <div class="card"><h3>Before the room</h3><ul class="list small">
+        <li>Relay 8012, dashboard 8011, fake board or real board polling.</li>
+        <li>Phone on the same network; <span class="mono">/camera</span> open and warm.</li>
+        <li>Telegram chat open; one fresh PIN issued as a smoke test.</li>
+        <li>Kill the old PIN; start with a clean state.</li>
+      </ul></div>
+      <div class="card"><h3>On stage</h3><ul class="list small">
+        <li>0:00 problem and promise.</li>
+        <li>0:45 architecture, authority split.</li>
+        <li>1:30 issue PIN → Telegram → camera → unlock.</li>
+        <li>3:30 tamper, relay-down recovery, clamp.</li>
+        <li>5:00 metrics and depth items.</li>
+        <li>6:30 limits, close, Q&amp;A.</li>
+      </ul></div>
+    </div>
+    <div class="card red" style="margin-top:10px"><p class="small" style="margin:0"><b>If it fails:</b> use the fake board for the dashboard, keep the camera page warm, show the recorded video segment, and state clearly which part is simulated.</p></div>
+    <span class="num">19 / 19</span>
   </section>
 
 </div>
