@@ -140,37 +140,10 @@ audit, not opening the box.
 
 The RGB is the box's state light, not just a typing bar. It shows the most
 urgent thing that is true; colour is the category and the pattern is the
-urgency. One LED cannot show seven machines at once, so the priority is fixed:
-
-| # | PIN RGB state | Colour / pattern | Meaning |
-|---|---|---|---|
-| 1 | alarm | red, 250 ms flash | tamper; overrides everything |
-| 2 | boot self-test | R → G → B → white, 300 ms each | wiring check |
-| 3 | locked out | red, two short flashes, pause | 3 wrong, 5 min |
-| 4 | accepted | green solid, 2.5 s | PIN verified |
-| 5 | wrong PIN | red solid, 2.5 s | rejected, attempts remain |
-| 6 | no face | cyan fast flash | verdict missing; PIN not consumed |
-| 7 | waiting for face | cyan slow pulse | camera starting, up to 6 s |
-| 8 | verifying | white solid | PBKDF2 on the board |
-| 9 | typing | blue, brighter per digit | PIN entry |
-| 10 | offline | amber fast flash | Wi-Fi / relay unreachable |
-| 11 | live | purple slow pulse | long-poll running |
-| 12 | PIN ready | green, dim slow pulse | menu, PIN waiting |
-| 13 | PIN spent | amber, half-second flash | used or expired, reissue |
-| 14 | no PIN | white, very dim pulse | menu, nothing issued |
-
-An accepted/wrong result holds for 2.5 s and then falls back to whatever is
-true now (menu state, live link) instead of going dark. The alarm and the
-self-test sit above the state machine and override it.
-
-The face LED stays separate and keeps its own vocabulary:
-
-| LED | State | Signal |
-|---|---|---|
-| Face | no verdict / no Wi-Fi | off |
-| Face | stale (verdict older than 10 s) | one short blink per second |
-| Face | base (fresh face) | steady on |
-| Face | success | three quick flashes, then steady |
+urgency. The full priority table (14 states), the face LED vocabulary and the
+bench trigger for every state live in **[`docs/led-states.md`](led-states.md)**.
+The alarm and the boot self-test sit above the state machine; an ok/fail
+result holds for 2.5 s and then falls back to whatever is true now.
 
 The face LED is refreshed every 2.5 s **only while the PIN buffer is empty**.
 An HTTP GET blocks for up to a second and a digit pressed during that window

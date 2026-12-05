@@ -111,7 +111,8 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
   เหลืองกะพริบช้า=PIN ใช้แล้ว/หมดอายุ, ม่วงหายใจ=live polling,
   เหลืองกะพริบเร็ว=ออฟไลน์, ฟ้า=กำลังกรอก (สว่างตามจำนวนหลัก),
   ฟ้าหายใจ=รอผลใบหน้า, เขียวสว่าง=PIN ผ่าน, แดงสว่าง=PIN ผิด,
-  แดงกระพริบคู่=ล็อกเอาต์, แดงกระพริบ=alarm (ตารางเต็ม: `docs/sensors-plan.md` §3)
+  แดงกระพริบคู่=ล็อกเอาต์, แดงกระพริบ=alarm (ตารางเต็ม + วิธีทำให้เห็นแต่ละสถานะ:
+  `docs/led-states.md`)
 - แผนผังการต่อทั้งหมด: `docs/sensor-wiring.html`
 - แผนผัง state machine ทั้งระบบ (firmware, PIN, alarm, queue, camera, online):
   `docs/fsm-diagram.html` — แก้ที่ `docs/fsm/*.dot` แล้วรัน

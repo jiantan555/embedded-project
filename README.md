@@ -70,3 +70,4 @@ npm.cmd run build --prefix frontend
 [docs/demo-script.md](docs/demo-script.md)
 แผนผัง state machine ของทั้งระบบ: [docs/fsm-diagram.html](docs/fsm-diagram.html)
 (สร้างใหม่ด้วย `node scripts/build_fsm_diagrams.mjs`)
+สีและความหมายของ RGB state light: [docs/led-states.md](docs/led-states.md)

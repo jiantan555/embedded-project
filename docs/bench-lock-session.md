@@ -254,8 +254,11 @@ not a bug.
 **Hazard found the hard way.** `N` pressed while the board was still in live
 mode is ignored (only `S` is read there), so the first PIN digit landed on the
 menu, where `4` is the relay test — the bolt opened with no PIN at all. Relay
-keys (`4 P A Q D`) now need a second press within 5 s, and live mode logs
-`[live] key 'x' ignored; press S first`.
+keys (`4 P A Q D`) now need a second press within 5 s, live mode logs
+`[live] key 'x' ignored; press S first`, and the LCD shows the same.
+
+The RGB now shows the whole box, not just typing: the priority table and the
+trigger for every state are in [`docs/led-states.md`](led-states.md).
 
 Measured with the physical keypad: the 1200 ms attempt did not move the bolt,
 the 1800 ms fallback opened it at 1210 ms.
