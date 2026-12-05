@@ -360,7 +360,7 @@ POST /api/v1/devices/{id}/telemetry
         <tr><td>M2</td><td>≥1 actuator controlled by the system</td><td><span class="ok">Solenoid lock via relay GPIO47</span></td></tr>
         <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="warn">UART link designed; node pending</span></td></tr>
         <tr><td>M4</td><td>AI output controls an actuator / decision (closed loop)</td><td><span class="ok">Face verdict gates the PIN and the unlock</span></td></tr>
-        <tr><td>M5</td><td>Raw data to cloud storage + dashboard</td><td><span class="warn">ThingSpeak mirror implemented; channel key pending</span></td></tr>
+        <tr><td>M5</td><td>Raw data to cloud storage + dashboard</td><td><span class="ok">Live ThingSpeak channel; raw telemetry, no PIN</span></td></tr>
         <tr><td>M6</td><td>Notification system</td><td><span class="ok">Telegram: PIN, unlock, failures, tamper</span></td></tr>
         <tr><td>M7</td><td>Safety rules</td><td><span class="ok">5 V only, pulse clamp, timeout, no exposed mains</span></td></tr>
         <tr><td>M8</td><td>Public repo, commits from every member</td><td><span class="ok">Public</span> · <span class="warn">4 members; ownership commits landing</span></td></tr>
@@ -457,7 +457,6 @@ POST /api/v1/devices/{id}/telemetry
         <li>Sensor node board in transit; M1/M3 not yet demonstrated.</li>
         <li>Face model on the phone, not the MCU (E7 not claimed).</li>
         <li>Relay runs on a laptop; no OTA, no low-power mode.</li>
-        <li>ThingSpeak channel key still to be created.</li>
       </ul></div>
       <div class="card teal"><h3>Next</h3><ul class="list small">
         <li>Fit the node and rerun the same metrics on hardware.</li>

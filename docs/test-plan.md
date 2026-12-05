@@ -36,7 +36,7 @@ hardware measurements.
 | T13 | Power loss | Cut board power mid-session | Relay inactive at boot; NVS PIN hash survives; box recovers | pass (bench) |
 | T14 | Tamper | Tilt/shock the box while armed | Siren + `tamper` event + Telegram; relay never fires | pass (bench) |
 | T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | pending |
-| T16 | Cloud mirror | One telemetry update | ThingSpeak row with the mapped fields; PIN never present | pass (mock) |
+| T16 | Cloud mirror | One telemetry update | ThingSpeak row with the mapped fields; PIN never present | pass (live ThingSpeak) |
 
 ## 3. Quantitative metrics
 
@@ -75,7 +75,7 @@ the CSV.
 |---|---|---|---|
 | 2026-12-05 | 8-sample control latency | 100 %, 11.7 ms mean | `data/metrics-control.json` |
 | 2026-12-05 | 24 h soak started 08:03 UTC | running | `data/soak-24h.csv` |
-| 2026-12-05 | ThingSpeak mock | fields 2–8 received | `/tmp/opencode/ts-hit.txt` (local) |
+| 2026-12-05 | ThingSpeak live | `cloud_ok: true`, channel accepted the update | `GET /api/v1/healthz` |
 
 ## 6. Known gaps (be honest in Q&A)
 
@@ -83,5 +83,5 @@ the CSV.
   link, not the radio or lock.
 - AI accuracy is measured on the phone browser, not on the MCU (E7 not claimed).
 - The sensor node was not fitted during these runs.
-- The ThingSpeak run used a local mock endpoint; a real channel key is still
-  needed for the demo.
+- The first hour of the 24 h soak predates the ThingSpeak key; `cloud_ok_pct`
+  in the summary reflects that (about 96 % over a full day).

@@ -166,7 +166,7 @@ The full procedure and the case matrix are in `docs/test-plan.md`.
 | Relay down → offline, keeps polling, recovers | pass |
 | Tamper → siren + event + Telegram | pass |
 | Wi-Fi loss → fail closed, queue flush on return | pass (bench) |
-| Cloud mirror (mock endpoint) | pass |
+| Cloud mirror (live ThingSpeak) | pass |
 | Sensor node unplug | pending (node in transit) |
 
 Quantitative results:

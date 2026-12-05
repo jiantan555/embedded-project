@@ -63,8 +63,9 @@ before the other person commits.
     and `lcd_ok` gates every draw. Without it, the menu is on serial and `*`
     enters live; PIN entry works on the keypad (blind) or from the phone
     terminal.
-12. **Scope honesty.** Single-device relay (no multi-node telemetry), no cloud
-    storage yet (ThingSpeak to be added), no OTA, no low-power mode.
+12. **Scope honesty.** Single-device relay (no multi-node telemetry), raw
+    telemetry mirrored to ThingSpeak (no PIN, no image), no OTA, no low-power
+    mode.
 
 ## Claims we can defend
 
@@ -74,6 +75,7 @@ before the other person commits.
 - Fail closed on face and network failures.
 - TLS with CA pinning + device token (when demoed over the HTTPS tunnel).
 - Telegram delivery.
+- Raw telemetry mirrored to ThingSpeak (no PIN, no image).
 - Theft alarm from LDR + MPU6050.
 - Bench-measured lock timing.
 - No secrets committed.
@@ -84,7 +86,6 @@ before the other person commits.
 - Five sensor types (until the instructor confirms the lab kit in writing).
 - An LCD user interface (not fitted).
 - Multi-device scalability at the 2–3 point level.
-- Cloud storage (until ThingSpeak is live).
 - OTA or low-power (E3/E6).
 - 24 h uptime (until the run finishes).
 
