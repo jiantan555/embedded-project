@@ -6,7 +6,27 @@
 
 // What the two status LEDs say. PIN is RGB; the face indicator is a single
 // LED with a base (ready) state and a success flash.
-enum class PinLedState : uint8_t { Blank, Typing, Ok, Fail, LockedOut };
+//
+// The RGB is the box's state light, not just a typing indicator. It shows the
+// most urgent thing that is true, in this order:
+//   alarm > outcome (ok/fail/locked) > PIN session (typing/face/verify) >
+//   link (offline/live) > idle PIN status (ready/spent/none) > off.
+// Colour is the category, the pattern is the urgency; see applyLeds().
+enum class PinLedState : uint8_t {
+  Off,          // no LED role (production idle before setup)
+  IdleNoPin,    // menu, no PIN issued
+  IdleReady,    // menu, PIN active and fresh
+  IdleSpent,    // menu, PIN used or expired: reissue needed
+  Live,         // long-poll running
+  Offline,      // Wi-Fi / relay unreachable
+  Typing,       // PIN entry, brightness follows the digit count
+  WaitFace,     // PIN submitted, waiting for a camera verdict
+  NoFace,       // verdict missing at submit; PIN not consumed
+  Verify,       // PBKDF2 running
+  Ok,           // PIN accepted
+  Fail,         // PIN rejected, attempts remain
+  LockedOut     // lockout active
+};
 enum class FaceLedState : uint8_t { Off, Stale, Base, Success };
 
 // Lid, theft/tamper and the two status LEDs.
@@ -82,6 +102,7 @@ class Sensors {
 
   // Written by the sketch, read by the sensor task.
   volatile uint8_t pin_state_ = 0;   // PinLedState
+  volatile uint8_t pending_pin_state_ = 0;  // resumes after an ok/fail hold
   volatile uint8_t pin_digits_ = 0;
   volatile uint8_t face_state_ = 0;  // FaceLedState
   volatile uint32_t face_success_ms_ = 0;

@@ -481,9 +481,27 @@ void drawMenu() {
   }
 }
 
+// The menu is a real state, not "LED off": the RGB says whether a PIN is
+// waiting to be used, already spent, or absent.
+PinLedState idleLedState() {
+  const PinStatus s = pinStore.status();
+  if (s.locked_out) {
+    return PinLedState::LockedOut;
+  }
+  if (s.pin_active) {
+    return PinLedState::IdleReady;
+  }
+  if (s.used || s.expired) {
+    return PinLedState::IdleSpent;
+  }
+  return PinLedState::IdleNoPin;
+}
+
 void showMenu() {
   relayWrite(false);  // leaving a test or live mode must never leave it energised
   mode = MODE_MENU;
+  sensors.setFaceState(FaceLedState::Off);
+  sensors.setPinState(idleLedState());
   drawMenu();
   Serial.println();
   Serial.println("=== SMARTPARCEL TESTBENCH (ESP32-S3) ===");
@@ -1136,11 +1154,14 @@ void testWeb() {
 void enterLive() {
   Serial.println("[live] production Protocol mode");
   if (!wifiConnect(15000)) {
+    sensors.setPinState(PinLedState::Offline);
+    lcdShow("WiFi failed", "S = menu");
     return;
   }
   relayWrite(false);
   protocol.begin(&pinStore);
   mode = MODE_LIVE;
+  sensors.setPinState(PinLedState::Live);
   Serial.println("[live] long-polling; trigger issue/verify/unlock from admin or Telegram");
   Serial.println("[live] the relay can actuate the solenoid in this mode; S stops (after the poll)");
   lcdShow("Live protocol", "S = stop");
@@ -1150,10 +1171,11 @@ void startPinEntry() {
   mode = MODE_PIN_ENTRY;
   wipe(pin_entry);
   face_poll_next = 0;
-  sensors.setPinState(PinLedState::Blank);
+  sensors.setPinState(PinLedState::Typing);
+  sensors.setPinDigits(0);
   sensors.setFaceState(FaceLedState::Off);
   Serial.println("[pin] type 6 digits, N = verify, S = cancel; digits are masked");
-  Serial.println("[pin] LEDs: PIN blue=typing green=ok red=fail; face on=ready, blink=no face");
+  Serial.println("[pin] RGB: blue=typing cyan=waiting face white=checking green=ok red=fail");
   Serial.println("[pin] wait for the face LED to come on, then type");
   lcdShow("PIN: ", "N=OK S=cancel");
   // Wake the camera: the relay passes this timestamp to the /camera page,
@@ -1387,7 +1409,7 @@ void tickPinEntry() {
   }
   if (key == 'S') {
     wipe(pin_entry);
-    sensors.setPinState(PinLedState::Blank);
+    sensors.setPinState(PinLedState::Off);
     sensors.setFaceState(FaceLedState::Off);
     Serial.println("\n[pin] entry cancelled");
     showMenu();
@@ -1402,6 +1424,7 @@ void tickPinEntry() {
     // Camera verdict first: a missing face must not burn a single-use PIN.
     // The camera starts on the pin_entry event, so give it a few seconds to
     // publish a fresh verdict before refusing.
+    sensors.setPinState(PinLedState::WaitFace);
     int age_s = -1;
     bool face_ok = false;
     const uint32_t face_wait = millis();
@@ -1414,7 +1437,7 @@ void tickPinEntry() {
     }
     if (!face_ok) {
       wipe(pin_entry);
-      sensors.setPinState(PinLedState::Blank);
+      sensors.setPinState(PinLedState::NoFace);
       sensors.setFaceState(FaceLedState::Stale);
       Serial.printf("\n[pin] no fresh face from the camera page (age=%d s); locked, PIN not used\n",
                     age_s);
@@ -1424,6 +1447,7 @@ void tickPinEntry() {
       return;
     }
     Serial.printf("[pin] camera verdict fresh (age=%d s)\n", age_s);
+    sensors.setPinState(PinLedState::Verify);
     const PinStatus pre = pinStore.status();
     Serial.printf("[pin] store active=%d used=%d expired=%d locked=%d digits=%u\n",
                   pre.pin_active, pre.used, pre.expired, pre.locked_out,
@@ -1468,6 +1492,7 @@ void tickLive() {
   // Recover like production does. Without this, a deauth after a beacon loss
   // leaves the radio holding a stale PMK and it never rejoins on its own.
   static bool was_actuating = false;
+  static bool link_up = false;
   static uint32_t next_wifi = 0;
   if (WiFi.status() != WL_CONNECTED) {
     if (millis() >= next_wifi) {
@@ -1476,6 +1501,11 @@ void tickLive() {
       wifiConnect(6000);
       next_wifi = millis() + 3000;
     }
+  }
+  const bool up = WiFi.status() == WL_CONNECTED;
+  if (up != link_up) {
+    link_up = up;
+    sensors.setPinState(up ? PinLedState::Live : PinLedState::Offline);
   }
   protocol.tick();
   const bool actuating = protocol.actuating();
@@ -1493,6 +1523,7 @@ void tickLive() {
     // Say it out loud: a key pressed before S looks like "nothing happened",
     // and the next keystroke would otherwise hit the menu unnoticed.
     Serial.printf("[live] key '%c' ignored; press S first\n", key);
+    lcdShow("Press S first", "live mode");
   }
   delay(10);
 }
@@ -1566,6 +1597,14 @@ void loop() {
       tickLive();
       break;
     default: {
+      // The menu is long-lived: a lockout can expire and a PIN can age out
+      // while nobody presses a key. Refresh the state light once a second so
+      // it never shows yesterday's answer.
+      static uint32_t next_idle_led = 0;
+      if (static_cast<int32_t>(millis() - next_idle_led) >= 0) {
+        next_idle_led = millis() + 1000;
+        sensors.setPinState(idleLedState());
+      }
       const char key = readInput();
       if (key) {
         handleMenuKey(key);

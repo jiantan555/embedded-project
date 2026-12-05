@@ -35,6 +35,19 @@ int16_t be16(const uint8_t *p) {
   return static_cast<int16_t>((static_cast<uint16_t>(p[0]) << 8) | p[1]);
 }
 
+// Triangle fade between lo and hi. A fixed current per state would make the
+// quiet states look alike; a slow fade reads as "idle", a fast one as
+// "working". Nothing here is time-critical, it just runs in the 50 Hz task.
+uint8_t breathe(uint32_t now, uint32_t period, uint8_t lo, uint8_t hi) {
+  const uint32_t half = period / 2;
+  if (half == 0 || hi <= lo) {
+    return lo;
+  }
+  const uint32_t t = now % period;
+  const uint32_t up = t < half ? t : period - t;
+  return static_cast<uint8_t>(lo + (static_cast<uint32_t>(hi - lo) * up) / half);
+}
+
 }  // namespace
 
 bool Sensors::begin() {
@@ -340,24 +353,62 @@ void Sensors::applyLeds(uint32_t now) {
     }
   } else {
     if (led_hold_until_ != 0 && static_cast<int32_t>(now - led_hold_until_) >= 0) {
-      pin_state_ = static_cast<uint8_t>(PinLedState::Blank);
+      // The green/red outcome has had its 2.5 s; land on whatever the box is
+      // doing now (menu state, live link, ...) instead of blacking out.
+      pin_state_ = pending_pin_state_;
+      pending_pin_state_ = static_cast<uint8_t>(PinLedState::Off);
       pin_digits_ = 0;
       led_hold_until_ = 0;
     }
 
     switch (static_cast<PinLedState>(pin_state_)) {
+      case PinLedState::IdleNoPin:
+        pr = pg = pb = breathe(now, 5000, 6, 22);  // very dim white: alive
+        break;
+      case PinLedState::IdleReady:
+        pg = breathe(now, 4000, 12, 60);  // slow green: PIN waiting
+        break;
+      case PinLedState::IdleSpent:
+        if ((now % 1200) < 600) {  // amber, half-second on/off
+          pr = 140;
+          pg = 70;
+        }
+        break;
+      case PinLedState::Live:
+        pr = pb = breathe(now, 2400, 25, 110);  // purple: polling relay
+        break;
+      case PinLedState::Offline:
+        if ((now / 150) & 1) {  // amber fast: no Wi-Fi
+          pr = 150;
+          pg = 80;
+        }
+        break;
       case PinLedState::Typing:
         pb = static_cast<uint8_t>(30 + 18 * pin_digits_);
         break;
+      case PinLedState::WaitFace:
+        pg = pb = breathe(now, 1000, 20, 110);  // cyan pulse: camera starting
+        break;
+      case PinLedState::NoFace:
+        if ((now / 220) & 1) {  // cyan fast: verdict missing, PIN kept
+          pg = 80;
+          pb = 120;
+        }
+        break;
+      case PinLedState::Verify:
+        pr = pg = pb = 90;  // white: checking the hash
+        break;
       case PinLedState::Ok:
-        pg = 120;
+        pg = 120;  // green: accepted
         break;
       case PinLedState::Fail:
-        pr = 130;
+        pr = 130;  // red: rejected, attempts remain
         break;
-      case PinLedState::LockedOut:
-        pr = ((now / 400) & 1) ? 130 : 0;
+      case PinLedState::LockedOut: {
+        const uint32_t p = now % 1600;
+        pr = (p < 180 || (p >= 360 && p < 540)) ? 140 : 0;  // double blink
         break;
+      }
       default:
         break;
     }
@@ -409,14 +460,37 @@ uint8_t Sensors::takeTamperCause() {
 }
 
 void Sensors::setPinState(PinLedState state) {
-  pin_state_ = static_cast<uint8_t>(state);
-  if (state == PinLedState::Blank) {
+  const uint32_t now = millis();
+  const bool outcome = state == PinLedState::Ok || state == PinLedState::Fail;
+  // A new PIN session or an outcome must interrupt what is on screen at once.
+  // Idle/link states only say what is true when nothing urgent is happening.
+  const bool foreground = outcome || state == PinLedState::LockedOut ||
+                          state == PinLedState::Typing || state == PinLedState::WaitFace ||
+                          state == PinLedState::NoFace || state == PinLedState::Verify;
+
+  if (state == PinLedState::Off || state == PinLedState::IdleNoPin) {
     pin_digits_ = 0;
   }
-  if (state == PinLedState::Ok || state == PinLedState::Fail) {
-    led_hold_until_ = millis() + 2500;
-  } else if (state == PinLedState::Blank || state == PinLedState::LockedOut) {
+
+  if (outcome) {
+    pin_state_ = static_cast<uint8_t>(state);
+    led_hold_until_ = now + 2500;
+    pending_pin_state_ = static_cast<uint8_t>(PinLedState::Off);
+    return;
+  }
+
+  // showMenu() runs right after a verify; do not cut the green/red result
+  // short. Remember the background state and apply it when the hold expires.
+  if (!foreground && led_hold_until_ != 0 &&
+      static_cast<int32_t>(now - led_hold_until_) < 0) {
+    pending_pin_state_ = static_cast<uint8_t>(state);
+    return;
+  }
+
+  pin_state_ = static_cast<uint8_t>(state);
+  if (foreground) {
     led_hold_until_ = 0;
+    pending_pin_state_ = static_cast<uint8_t>(PinLedState::Off);
   }
 }
 

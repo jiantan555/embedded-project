@@ -48,6 +48,26 @@ void reportStatus(const char *event) {
                 protocol.postTelemetry(body) ? "ok" : "not delivered");
 }
 
+// One RGB light has to answer "what is the box doing" at a glance. The
+// priority is link > actuation > PIN state; the sensor task handles alarm
+// (red blink) and the boot self-test above all of it.
+void updateLed() {
+  const PinStatus status = pinStore.status();
+  if (WiFi.status() != WL_CONNECTED) {
+    sensors.setPinState(PinLedState::Offline);
+  } else if (protocol.actuating()) {
+    sensors.setPinState(PinLedState::Ok);
+  } else if (status.locked_out) {
+    sensors.setPinState(PinLedState::LockedOut);
+  } else if (status.pin_active) {
+    sensors.setPinState(PinLedState::IdleReady);
+  } else if (status.used || status.expired) {
+    sensors.setPinState(PinLedState::IdleSpent);
+  } else {
+    sensors.setPinState(PinLedState::IdleNoPin);
+  }
+}
+
 void driveRelay(bool active) {
   const int level = RELAY_ACTIVE_LOW ? (active ? LOW : HIGH) : (active ? HIGH : LOW);
   digitalWrite(RELAY_PIN, level);
@@ -153,6 +173,8 @@ void setup() {
 
   pinStore.begin();
   Serial.printf("Smart parcel box %s\n", BOX_ID);
+  // Amber until the first successful poll: "no relay yet", not "ready".
+  sensors.setPinState(PinLedState::Offline);
   WiFi.onEvent(onWifiEvent);
 
   if (connectWiFi()) {
@@ -200,6 +222,7 @@ void loop() {
     sensors.noteUnlock();
   }
   wasActuating = actuating;
+  updateLed();
 
   if (millis() >= nextTelemetryMs) {
     nextTelemetryMs = millis() + 60000;

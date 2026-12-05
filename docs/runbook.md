@@ -107,6 +107,11 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
 - LDR แบบ 2 ขา → GPIO1 (ADC1) + GND ใช้ pull-up ภายใน (ไม่ต้องใช้ตัวต้านทาน),
   MPU6050 → SDA 9 / SCL 10 (0x68), siren → GPIO12, PIN RGB 38/39/40,
   ไฟสถานะใบหน้า LED เดี่ยว 41
+- RGB = ไฟสถานะทั้งกล่อง: เขียวหรี่=PIN พร้อมใช้, ขาวหรี่=ยังไม่มี PIN,
+  เหลืองกะพริบช้า=PIN ใช้แล้ว/หมดอายุ, ม่วงหายใจ=live polling,
+  เหลืองกะพริบเร็ว=ออฟไลน์, ฟ้า=กำลังกรอก (สว่างตามจำนวนหลัก),
+  ฟ้าหายใจ=รอผลใบหน้า, เขียวสว่าง=PIN ผ่าน, แดงสว่าง=PIN ผิด,
+  แดงกระพริบคู่=ล็อกเอาต์, แดงกระพริบ=alarm (ตารางเต็ม: `docs/sensors-plan.md` §3)
 - แผนผังการต่อทั้งหมด: `docs/sensor-wiring.html`
 - แผนผัง state machine ทั้งระบบ (firmware, PIN, alarm, queue, camera, online):
   `docs/fsm-diagram.html` — แก้ที่ `docs/fsm/*.dot` แล้วรัน
