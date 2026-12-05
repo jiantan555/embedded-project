@@ -64,7 +64,7 @@ const diagrams = [
     name: "firmware-testbench",
     title: "Test bench image",
     lede: "The ESP32-S3 bench build used for every hardware test. The menu never leaves the relay energised, and live mode is the only mode that can fire the lock from the relay.",
-    note: "PIN entry verifies against NVS and asks the relay for a fresh face verdict first; test mode is the only place where a pulse can exceed the production clamp.",
+    note: "PIN entry verifies against NVS and asks the relay for a fresh face verdict first; test mode is the only place where a pulse can exceed the production clamp. A spent or expired PIN returns the menu to live after four seconds (any key cancels) so the next issue_pin lands; pressing S from live does not re-arm it.",
     sources: "firmware/src/testbench_main.cpp",
     dot: String.raw`digraph tb {${STYLE}
   start -> boot -> menu;
@@ -76,6 +76,7 @@ const diagrams = [
   test [label="TESTS\n1 3 4 5-0 K P Q A B U\nC G T #"];
   menu -> pin [label="N"];
   menu -> live [label="*"];
+  menu -> live [label="PIN spent/expired\n4 s, any key cancels", style=dashed];
   menu -> keypad [label="2"];
   menu -> test [label="other keys"];
   pin -> pin [label="digit"];

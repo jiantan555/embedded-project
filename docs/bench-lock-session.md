@@ -263,6 +263,13 @@ live loop also uses a **1 s** poll window (`Protocol::setPollWait(1)`), so `S`
 is read within about a second instead of up to twenty; production keeps the
 compile-time 20 s.
 
+A spent or expired PIN no longer needs a manual `*`: when the menu sees the
+PIN go from usable to used/expired it prints `[menu] PIN spent/expired;
+auto-live in 4 s` and enters live mode, so the next `issue_pin` from the
+dashboard or Telegram lands. Any key in that four-second window cancels the
+return; the one-shot does not re-arm until another PIN is spent, so `S` still
+gives you the menu.
+
 Measured with the physical keypad: the 1200 ms attempt did not move the bolt,
 the 1800 ms fallback opened it at 1210 ms.
 

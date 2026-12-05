@@ -45,10 +45,15 @@ colour on.
 | verifying | visible briefly at the same submit |
 | typing | `N`, then digits |
 | offline | `*` with Wi-Fi down, or the boot before association |
-| live | `*` with Wi-Fi up; purple until `S` |
+| live | `*` with Wi-Fi up, or automatically 4 s after a PIN is spent/expired |
 | PIN ready | menu with an active PIN |
-| PIN spent | menu after a successful unlock (PIN is now used) |
+| PIN spent | menu after a successful unlock; auto-live 4 s later |
 | no PIN | revoke the PIN from the dashboard, then `S` back to the menu |
+
+When the menu sees the PIN go from usable to used/expired it arms a one-shot
+return to live mode (`[menu] auto-live: waiting for the next PIN`) so the next
+`issue_pin` command lands without pressing `*`. Any key in the four-second
+window cancels it, and pressing `S` in live mode does not re-arm it.
 
 ## Face LED (separate, GPIO 41)
 

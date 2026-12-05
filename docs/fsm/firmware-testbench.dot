@@ -13,6 +13,7 @@ digraph tb {
   test [label="TESTS\n1 3 4 5-0 K P Q A B U\nC G T #"];
   menu -> pin [label="N"];
   menu -> live [label="*"];
+  menu -> live [label="PIN spent/expired\n4 s, any key cancels", style=dashed];
   menu -> keypad [label="2"];
   menu -> test [label="other keys"];
   pin -> pin [label="digit"];

@@ -120,6 +120,9 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
 - testbench menu: `C` ฝา/แสง, `G` gyro, `T` ทดสอบไซเรน, `V` ปิดเสียง/ล้าง alarm
 - live mode บนเบนช์ใช้ poll window 1 s (`Protocol::setPollWait(1)`) ทำให้กด `S`
   ออกได้ภายใน ~1 วินาที; production ยังใช้ 20 s ตาม `POLL_WAIT_S`
+- PIN ที่ถูกใช้หรือหมดอายุจะทำให้เบนช์กลับเข้า live เองใน 4 วินาที
+  (`[menu] auto-live: waiting for the next PIN`) เพื่อรับ PIN ใหม่โดยไม่ต้องกด `*`
+  กดปุ่มใดก็ได้ภายใน 4 วินาทีเพื่อยกเลิกและอยู่ในเมนูต่อ
 - คาลิเบรต LDR ด้วย `C` (เปิด/ปิดฝาให้ครบ) แล้วตั้ง `BOARD_LDR_THRESHOLD`
   ให้อยู่กลางช่วง min/max; ถ้าค่าสองฝั่งชิดกันเกินไป ให้ใส่ 10k เป็น divider
   แล้วตั้ง `BOARD_LDR_USE_PULLUP` เป็น 0

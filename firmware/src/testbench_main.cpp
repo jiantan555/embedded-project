@@ -82,6 +82,14 @@ Mode mode = MODE_MENU;
 String pin_entry;
 uint32_t face_poll_next = 0;
 
+// A PIN is single-use and can expire while the menu is showing. When it
+// transitions from usable to spent/expired, return to the long-poll so the
+// next issue_pin command lands without pressing '*'. This is deliberately a
+// one-shot: if the operator presses S to get the menu back, it stays there.
+bool auto_live_pending = false;
+uint32_t auto_live_at = 0;
+bool menu_prev_pin_active = false;
+
 // ---------- small helpers ----------
 
 void wipe(String &value) {
@@ -1607,10 +1615,29 @@ void loop() {
       static uint32_t next_idle_led = 0;
       if (static_cast<int32_t>(millis() - next_idle_led) >= 0) {
         next_idle_led = millis() + 1000;
+        const PinStatus s = pinStore.status();
+        if (menu_prev_pin_active && !s.pin_active) {
+          auto_live_pending = true;
+          auto_live_at = millis() + 4000;
+          Serial.println("[menu] PIN spent/expired; auto-live in 4 s, any key cancels");
+        }
+        menu_prev_pin_active = s.pin_active;
         sensors.setPinState(idleLedState());
+      }
+      // One shot per PIN: a key cancels it, and pressing S in live mode does
+      // not re-arm it, so a deliberate return to the menu is respected.
+      if (auto_live_pending && static_cast<int32_t>(millis() - auto_live_at) >= 0) {
+        auto_live_pending = false;
+        Serial.println("[menu] auto-live: waiting for the next PIN");
+        enterLive();
+        break;
       }
       const char key = readInput();
       if (key) {
+        if (auto_live_pending) {
+          auto_live_pending = false;
+          Serial.println("[menu] auto-live cancelled by key");
+        }
         handleMenuKey(key);
       }
       delay(10);
