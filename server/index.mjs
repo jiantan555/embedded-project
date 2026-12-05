@@ -320,7 +320,9 @@ async function uploadTelemetryToCloud(payload) {
     field5: thingField(payload.free_heap),
     field6: thingField(payload.uptime_s),
     field7: thingField(payload.pin_active),
-    field8: thingField(payload.event || "telemetry"),
+    field8: thingField(payload.locked_out),
+    // ThingSpeak fields are numeric; the event text belongs in `status`.
+    status: payload.event || "telemetry",
   });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), THINGSPEAK_TIMEOUT_MS);

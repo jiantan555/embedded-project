@@ -337,7 +337,7 @@ POST /api/v1/devices/{id}/telemetry
     <p class="eyebrow">Cloud and UI</p>
     <h2>What the owner sees</h2>
     <div class="g3">
-      <div class="card"><h3>ThingSpeak</h3><p class="small">Raw telemetry mirror every ≥15 s: temperature, door, lock, RSSI, heap, uptime, PIN state, event. No PIN, no image.</p></div>
+      <div class="card"><h3>ThingSpeak</h3><p class="small">Raw telemetry mirror every ≥15 s: temperature, door, lock, RSSI, heap, uptime, PIN state, lockout; the event text is the channel <span class="mono">status</span>. No PIN, no image.</p></div>
       <div class="card"><h3>Dashboard</h3><p class="small">Issue/revoke PIN, online state, unlock history, failed attempts, face verdict, stats, emergency open (off by default).</p></div>
       <div class="card"><h3>Telegram</h3><p class="small">PIN delivery once, unlock, repeated failures, tamper, emergency alert. The message never includes a stored PIN.</p></div>
     </div>

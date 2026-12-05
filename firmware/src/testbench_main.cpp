@@ -501,6 +501,7 @@ void reportTelemetry(const char *event) {
     doc["door_open"] = sensors.doorOpen();
   }
   doc["lock_engaged"] = digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED;
+  doc["pin_active"] = pinStore.status().pin_active;
   doc["event"] = event;
   String payload;
   serializeJson(doc, payload);

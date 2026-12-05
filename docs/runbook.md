@@ -189,7 +189,8 @@ npm.cmd run build --prefix frontend
 ## 11. Cloud mirror (ThingSpeak)
 
 1. สร้าง channel ที่ thingspeak.com เปิด 8 fields ตามลำดับ:
-   temperature, door, lock, rssi, heap, uptime, pin_active, event
+   temperature, door, lock, rssi, heap, uptime, pin_active, locked_out
+   (ข้อความ event ใช้ `status` ของ ThingSpeak ไม่ใช่ field)
 2. ใส่ `THINGSPEAK_API_KEY` ใน `.env` (ถ้าใช้ endpoint อื่นให้ตั้ง `THINGSPEAK_URL`)
 3. restart relay แล้วดู `GET /api/v1/healthz` → `cloud_configured: true`,
    `cloud_ok: true`, `cloud_last_ts` ใหม่ขึ้น
