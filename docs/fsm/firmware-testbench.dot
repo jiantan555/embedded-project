@@ -1,0 +1,23 @@
+digraph tb {
+  graph [rankdir=LR, bgcolor="white", fontname="Helvetica", fontsize=10, nodesep=0.32, ranksep=0.55, pad=0.15];
+  node [shape=box, style="rounded,filled", fillcolor="#eef7f4", color="#2f7d6d", fontcolor="#0f172a", fontname="Helvetica", fontsize=11, penwidth=1.2, margin="0.15,0.09"];
+  edge [color="#64748b", fontname="Helvetica", fontsize=9, fontcolor="#334155", arrowsize=0.65, penwidth=1.0];
+  start [shape=circle, label="", width=0.16, style=filled, fillcolor="#0f172a", color="#0f172a"];
+
+  start -> boot -> menu;
+  boot [label="BOOT\nrelay OFF\nbanner + self-test"];
+  menu [label="MENU\nserial + 5x4 keypad"];
+  pin [label="PIN ENTRY\nmasked digits\nface verdict first"];
+  live [label="LIVE\nlong-poll\nrelay CAN fire"];
+  keypad [label="KEYPAD\nmonitor"];
+  test [label="TESTS\n1 3 4 5-0 K P Q A B U\nC G T #"];
+  menu -> pin [label="N"];
+  menu -> live [label="*"];
+  menu -> keypad [label="2"];
+  menu -> test [label="other keys"];
+  pin -> pin [label="digit"];
+  pin -> menu [label="S / done"];
+  live -> menu [label="S"];
+  keypad -> menu [label="S"];
+  test -> menu [label="done"];
+}

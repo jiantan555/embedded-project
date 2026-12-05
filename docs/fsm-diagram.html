@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Smart Parcel Box — state machines</title>
+<style>
+  :root{--ink:#0f172a;--muted:#475569;--faint:#94a3b8;--teal:#0f766e;--teal-soft:#eef7f4;--line:#dbe2ea;--paper:#fff;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  @page{size:A4 landscape;margin:0}
+  html,body{margin:0;background:#eef1f5;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .s{position:relative;width:297mm;height:210mm;overflow:hidden;background:var(--paper);padding:12mm 14mm 11mm;display:flex;flex-direction:column;box-shadow:0 2px 10px #0f172a24;margin:0 auto 8mm}
+  @media print{.s{box-shadow:none;margin:0;page-break-after:always;break-after:page}}
+  .s:last-child{page-break-after:auto;break-after:auto}
+  .top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:2.2mm;margin-bottom:5mm;flex:0 0 auto}
+  .top .sec{font-size:8pt;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .top .no{font-family:var(--mono);font-size:8.5pt;color:var(--faint)}
+  .body{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  h1{font-size:34pt;line-height:1.05;margin:0 0 4mm;letter-spacing:-.02em}
+  h2{font-size:21pt;line-height:1.15;margin:0 0 2.5mm;letter-spacing:-.012em}
+  .lede{font-size:12pt;color:var(--muted);line-height:1.4;max-width:245mm;margin:0 0 3mm}
+  .note{font-size:9.2pt;color:var(--muted);line-height:1.45;margin:3mm 0 0}
+  .note b{color:var(--ink)}
+  .dgm{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:2mm 0}
+  .dgm svg{width:100%;height:auto;max-height:132mm}
+  .dgm.half svg{max-height:64mm}
+  .foot{flex:0 0 auto;display:flex;justify-content:space-between;gap:6mm;border-top:1px solid var(--line);padding-top:2mm;margin-top:4mm;font-size:7.5pt;color:var(--faint)}
+  .mono{font-family:var(--mono);font-size:.94em}
+  table{border-collapse:collapse;width:100%;font-size:10pt}
+  th,td{text-align:left;padding:2mm 3mm;border-bottom:1px solid var(--line)}
+  th{font-size:8pt;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+  .k{font-family:var(--mono);font-size:9pt;color:var(--teal)}
+  .legend{display:flex;gap:8mm;align-items:center;margin:5mm 0;font-size:9.5pt;color:var(--muted)}
+  .key{display:inline-flex;align-items:center;gap:2mm}
+  .sw{width:26mm;height:9mm;border-radius:2mm;border:1.2px solid #2f7d6d;background:#eef7f4;display:inline-block}
+  .sw.warn{border-color:#b7791f;background:#fef7e6}
+  .sw.bad{border-color:#c53030;background:#fdecec}
+  .dotm{width:8mm;height:8mm;border-radius:50%;background:#0f172a;display:inline-block}
+  .arrow{font-family:var(--mono);color:var(--faint)}
+</style>
+</head>
+<body>
+<section class="s">
+  <div class="top"><span class="sec">Smart Parcel Box · system walkthrough</span><span class="no">01 / 08</span></div>
+  <div class="body">
+    <p class="eyebrow" style="font-size:8pt;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:650;margin:0 0 3mm">Finite state machines</p>
+    <h1>What can be true,<br>and what moves it</h1>
+    <p class="lede">Seven machines run the box: two firmware images, the PIN store, the theft alarm, the
+      command queue, device presence, and the camera page. Each one is small on its own; the
+      guarantees come from where they meet.</p>
+
+    <div class="legend">
+      <span class="key"><span class="sw"></span> stable state</span>
+      <span class="key"><span class="sw warn"></span> active / armed</span>
+      <span class="key"><span class="sw bad"></span> refusal / alarm</span>
+      <span class="key"><span class="dotm"></span> start</span>
+      <span class="key"><span class="arrow">→</span> transition + trigger</span>
+    </div>
+
+    <table style="margin-top:2mm">
+      <thead><tr><th style="width:34%">Machine</th><th style="width:20%">Owned by</th><th>Hard rule it enforces</th></tr></thead>
+      <tbody>
+        <tr><td class="k">firmware-prod</td><td>ESP32</td><td>Relay inactive before anything else; actuation clamped; polling never blinds the alarm.</td></tr>
+        <tr><td class="k">firmware-testbench</td><td>ESP32-S3 bench</td><td>Only live mode can fire the lock from the relay; the menu always leaves it off.</td></tr>
+        <tr><td class="k">pin-lifecycle</td><td>ESP32 NVS</td><td>One salted hash, single use, board-side lockout; the relay stores nothing.</td></tr>
+        <tr><td class="k">alarm</td><td>sensor task</td><td>Arm only after 10 s quiet; an unlock excuses the lid; the siren never drives the relay.</td></tr>
+        <tr><td class="k">camera-page</td><td>browser</td><td>Off until a PIN entry; verdict expires in 10 s; a closed tab cannot leave a yes.</td></tr>
+        <tr><td class="k">command-queue</td><td>Node relay</td><td>Every command has an id, a TTL and an ack; nothing is assumed done.</td></tr>
+        <tr><td class="k">device-online</td><td>Node relay</td><td>60 s without a heartbeat means offline, and offline means refuse.</td></tr>
+      </tbody>
+    </table>
+
+    <p class="note" style="margin-top:auto">Generated from <span class="mono">docs/fsm/*.dot</span> by
+      <span class="mono">node scripts/build_fsm_diagrams.mjs</span>. Edit the .dot sources, not the SVGs.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/ · server/ · frontend/</span></span><span class="mono">docs/fsm-diagram.html</span></div>
+</section>
+<section class="s">
+  <div class="top"><span class="sec">Finite state machines</span><span class="no">02 / 08</span></div>
+  <div class="body">
+    <h2>Production firmware</h2>
+    <p class="lede">The image that runs in the box. The relay is forced inactive before anything else, the sensor task starts before Wi-Fi, and the long-poll loop never stops the actuation cutoff.</p>
+    <div class="dgm"><svg width="1201pt" height="286pt"
+ viewBox="0.00 0.00 1201.00 286.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 275.26)">
+<title>prod</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-275.26 1190.42,-275.26 1190.42,10.8 -10.8,10.8"/>
+
+<g id="node1" class="node">
+<title>start</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="5.76" cy="-26.73" rx="5.76" ry="5.76"/>
+</g>
+
+<g id="node2" class="node">
+<title>boot</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M162.62,-46.71C162.62,-46.71 64.52,-46.71 64.52,-46.71 58.52,-46.71 52.52,-40.71 52.52,-34.71 52.52,-34.71 52.52,-18.75 52.52,-18.75 52.52,-12.75 58.52,-6.75 64.52,-6.75 64.52,-6.75 162.62,-6.75 162.62,-6.75 168.62,-6.75 174.62,-12.75 174.62,-18.75 174.62,-18.75 174.62,-34.71 174.62,-34.71 174.62,-40.71 168.62,-46.71 162.62,-46.71"/>
+<text xml:space="preserve" text-anchor="middle" x="113.57" y="-29.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">BOOT</text>
+<text xml:space="preserve" text-anchor="middle" x="113.57" y="-16.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">relay inactive first</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>start&#45;&gt;boot</title>
+<path fill="none" stroke="#64748b" d="M11.86,-26.73C18.41,-26.73 30.57,-26.73 44.23,-26.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="43.94,-29.01 50.44,-26.73 43.94,-24.46 43.94,-29.01"/>
+</g>
+
+<g id="node3" class="node">
+<title>sensors</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M359.97,-53.46C359.97,-53.46 267.87,-53.46 267.87,-53.46 261.87,-53.46 255.87,-47.46 255.87,-41.46 255.87,-41.46 255.87,-12 255.87,-12 255.87,-6 261.87,0 267.87,0 267.87,0 359.97,0 359.97,0 365.97,0 371.97,-6 371.97,-12 371.97,-12 371.97,-41.46 371.97,-41.46 371.97,-47.46 365.97,-53.46 359.97,-53.46"/>
+<text xml:space="preserve" text-anchor="middle" x="313.92" y="-36.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">SENSORS</text>
+<text xml:space="preserve" text-anchor="middle" x="313.92" y="-23.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">LDR + MPU6050</text>
+<text xml:space="preserve" text-anchor="middle" x="313.92" y="-9.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">alarm task starts</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>boot&#45;&gt;sensors</title>
+<path fill="none" stroke="#64748b" d="M175.16,-26.73C198.09,-26.73 224.28,-26.73 247.62,-26.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="247.4,-29.01 253.9,-26.73 247.4,-24.46 247.4,-29.01"/>
+<text xml:space="preserve" text-anchor="middle" x="215.24" y="-29.43" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">safe boot</text>
+</g>
+
+<g id="node4" class="node">
+<title>wifi</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M495.32,-46.71C495.32,-46.71 424.97,-46.71 424.97,-46.71 418.97,-46.71 412.97,-40.71 412.97,-34.71 412.97,-34.71 412.97,-18.75 412.97,-18.75 412.97,-12.75 418.97,-6.75 424.97,-6.75 424.97,-6.75 495.32,-6.75 495.32,-6.75 501.32,-6.75 507.32,-12.75 507.32,-18.75 507.32,-18.75 507.32,-34.71 507.32,-34.71 507.32,-40.71 501.32,-46.71 495.32,-46.71"/>
+<text xml:space="preserve" text-anchor="middle" x="460.14" y="-29.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">WIFI</text>
+<text xml:space="preserve" text-anchor="middle" x="460.14" y="-16.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">STA, 3 resets</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>sensors&#45;&gt;wifi</title>
+<path fill="none" stroke="#64748b" d="M372.34,-26.73C382.98,-26.73 394.07,-26.73 404.62,-26.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="404.55,-29.01 411.05,-26.73 404.55,-24.46 404.55,-29.01"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>wifi&#45;&gt;wifi</title>
+<path fill="none" stroke="#64748b" d="M448.15,-47.07C445.71,-58.8 449.7,-69.71 460.14,-69.71 468.14,-69.71 472.36,-63.31 472.8,-55.05"/>
+<polygon fill="#64748b" stroke="#64748b" points="475.06,-54.87 472.26,-48.58 470.53,-55.24 475.06,-54.87"/>
+<text xml:space="preserve" text-anchor="middle" x="460.14" y="-72.41" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">retry</text>
+</g>
+
+<g id="node5" class="node">
+<title>online</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M713.67,-154.46C713.67,-154.46 607.32,-154.46 607.32,-154.46 601.32,-154.46 595.32,-148.46 595.32,-142.46 595.32,-142.46 595.32,-113 595.32,-113 595.32,-107 601.32,-101 607.32,-101 607.32,-101 713.67,-101 713.67,-101 719.67,-101 725.67,-107 725.67,-113 725.67,-113 725.67,-142.46 725.67,-142.46 725.67,-148.46 719.67,-154.46 713.67,-154.46"/>
+<text xml:space="preserve" text-anchor="middle" x="660.49" y="-137.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ONLINE LOOP</text>
+<text xml:space="preserve" text-anchor="middle" x="660.49" y="-124.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">long&#45;poll 20 s</text>
+<text xml:space="preserve" text-anchor="middle" x="660.49" y="-110.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">+ static web server</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>wifi&#45;&gt;online</title>
+<path fill="none" stroke="#64748b" d="M501.28,-47.17C529.28,-61.42 567.14,-80.7 598.8,-96.83"/>
+<polygon fill="#64748b" stroke="#64748b" points="597.7,-98.82 604.53,-99.74 599.77,-94.76 597.7,-98.82"/>
+<text xml:space="preserve" text-anchor="middle" x="551.32" y="-85.98" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">connected</text>
+</g>
+
+<g id="node6" class="node">
+<title>dispatch</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M951.52,-264.46C951.52,-264.46 854.17,-264.46 854.17,-264.46 848.17,-264.46 842.17,-258.46 842.17,-252.46 842.17,-252.46 842.17,-223 842.17,-223 842.17,-217 848.17,-211 854.17,-211 854.17,-211 951.52,-211 951.52,-211 957.52,-211 963.52,-217 963.52,-223 963.52,-223 963.52,-252.46 963.52,-252.46 963.52,-258.46 957.52,-264.46 951.52,-264.46"/>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-247.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">DISPATCH</text>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-234.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">issue_pin</text>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-220.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">verify_pin / unlock</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>online&#45;&gt;dispatch</title>
+<path fill="none" stroke="#64748b" d="M674.19,-154.67C687.86,-180.2 712.23,-217.05 745.67,-233.73 772.51,-247.12 805.31,-249.68 833.91,-248.28"/>
+<polygon fill="#64748b" stroke="#64748b" points="834,-250.56 840.35,-247.88 833.72,-246.01 834,-250.56"/>
+<text xml:space="preserve" text-anchor="middle" x="779.04" y="-251.15" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">command</text>
+</g>
+
+<g id="node8" class="node">
+<title>tel</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M956.77,-187.71C956.77,-187.71 848.92,-187.71 848.92,-187.71 842.92,-187.71 836.92,-181.71 836.92,-175.71 836.92,-175.71 836.92,-159.75 836.92,-159.75 836.92,-153.75 842.92,-147.75 848.92,-147.75 848.92,-147.75 956.77,-147.75 956.77,-147.75 962.77,-147.75 968.77,-153.75 968.77,-159.75 968.77,-159.75 968.77,-175.71 968.77,-175.71 968.77,-181.71 962.77,-187.71 956.77,-187.71"/>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-170.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">TELEMETRY</text>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-157.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">60 s / door / tamper</text>
+</g>
+
+<g id="edge10" class="edge">
+<title>online&#45;&gt;tel</title>
+<path fill="none" stroke="#64748b" d="M725.86,-150.91C732.49,-152.76 739.18,-154.42 745.67,-155.73 772.48,-161.13 802.33,-164.14 828.69,-165.81"/>
+<polygon fill="#64748b" stroke="#64748b" points="828.26,-168.06 834.88,-166.17 828.52,-163.52 828.26,-168.06"/>
+<text xml:space="preserve" text-anchor="middle" x="779.04" y="-167.09" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">timer / change</text>
+</g>
+
+<g id="node9" class="node">
+<title>offline</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M961.27,-67.46C961.27,-67.46 844.42,-67.46 844.42,-67.46 838.42,-67.46 832.42,-61.46 832.42,-55.46 832.42,-55.46 832.42,-26 832.42,-26 832.42,-20 838.42,-14 844.42,-14 844.42,-14 961.27,-14 961.27,-14 967.27,-14 973.27,-20 973.27,-26 973.27,-26 973.27,-55.46 973.27,-55.46 973.27,-61.46 967.27,-67.46 961.27,-67.46"/>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-50.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">OFFLINE</text>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-37.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">backoff + radio reset</text>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-23.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">protocol.tick still runs</text>
+</g>
+
+<g id="edge12" class="edge">
+<title>online&#45;&gt;offline</title>
+<path fill="none" stroke="#64748b" d="M711.99,-100.48C722.93,-95.12 734.55,-89.82 745.67,-85.48 770.9,-75.63 799.17,-66.88 824.66,-59.78"/>
+<polygon fill="#64748b" stroke="#64748b" points="825,-62.05 830.66,-58.13 823.79,-57.66 825,-62.05"/>
+<text xml:space="preserve" text-anchor="middle" x="779.04" y="-88.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">beacon loss</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>dispatch&#45;&gt;online</title>
+<path fill="none" stroke="#64748b" d="M841.66,-219.1C812.12,-209.12 776.38,-195.79 745.67,-180.73 732.85,-174.44 719.53,-166.69 707.37,-159.07"/>
+<polygon fill="#64748b" stroke="#64748b" points="708.73,-157.24 702.02,-155.67 706.29,-161.08 708.73,-157.24"/>
+<text xml:space="preserve" text-anchor="middle" x="779.04" y="-210.09" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">ack</text>
+</g>
+
+<g id="node7" class="node">
+<title>act</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M1167.62,-160.46C1167.62,-160.46 1055.27,-160.46 1055.27,-160.46 1049.27,-160.46 1043.27,-154.46 1043.27,-148.46 1043.27,-148.46 1043.27,-119 1043.27,-119 1043.27,-113 1049.27,-107 1055.27,-107 1055.27,-107 1167.62,-107 1167.62,-107 1173.62,-107 1179.62,-113 1179.62,-119 1179.62,-119 1179.62,-148.46 1179.62,-148.46 1179.62,-154.46 1173.62,-160.46 1167.62,-160.46"/>
+<text xml:space="preserve" text-anchor="middle" x="1111.44" y="-143.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ACTUATE</text>
+<text xml:space="preserve" text-anchor="middle" x="1111.44" y="-130.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">clamp 1000&#45;8000 ms</text>
+<text xml:space="preserve" text-anchor="middle" x="1111.44" y="-116.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ack real duration</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>dispatch&#45;&gt;act</title>
+<path fill="none" stroke="#64748b" d="M958.13,-210.41C986.13,-196.31 1020.39,-179.06 1049.32,-164.5"/>
+<polygon fill="#64748b" stroke="#64748b" points="1050.03,-166.69 1054.82,-161.73 1047.99,-162.62 1050.03,-166.69"/>
+<text xml:space="preserve" text-anchor="middle" x="1008.27" y="-194.66" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">unlock</text>
+</g>
+
+<g id="edge9" class="edge">
+<title>act&#45;&gt;online</title>
+<path fill="none" stroke="#64748b" d="M1042.8,-128.85C1020.66,-127.47 995.93,-126.16 973.27,-125.48 891.29,-123.02 797.14,-124.26 733.94,-125.68"/>
+<polygon fill="#64748b" stroke="#64748b" points="733.96,-123.4 727.51,-125.83 734.06,-127.95 733.96,-123.4"/>
+<text xml:space="preserve" text-anchor="middle" x="902.84" y="-128.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">window ends</text>
+</g>
+
+<g id="edge11" class="edge">
+<title>tel&#45;&gt;online</title>
+<path fill="none" stroke="#64748b" d="M836.59,-156.87C804.85,-151.59 766.6,-145.22 733.96,-139.79"/>
+<polygon fill="#64748b" stroke="#64748b" points="734.5,-137.57 727.71,-138.75 733.75,-142.06 734.5,-137.57"/>
+</g>
+
+<g id="edge14" class="edge">
+<title>offline&#45;&gt;wifi</title>
+<path fill="none" stroke="#64748b" d="M832.11,-31.37C825.46,-30.72 818.82,-30.15 812.42,-29.73 707.53,-22.85 584.65,-23.88 515.55,-25.28"/>
+<polygon fill="#64748b" stroke="#64748b" points="515.76,-23 509.31,-25.41 515.86,-27.55 515.76,-23"/>
+<text xml:space="preserve" text-anchor="middle" x="660.49" y="-28.34" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">reset</text>
+</g>
+
+<g id="edge13" class="edge">
+<title>offline&#45;&gt;online</title>
+<path fill="none" stroke="#64748b" d="M831.88,-33.99C804.07,-33.88 772.4,-37.1 745.67,-48.48 722.44,-58.37 701.72,-77.67 686.65,-94.75"/>
+<polygon fill="#64748b" stroke="#64748b" points="685.25,-92.88 682.74,-99.29 688.7,-95.85 685.25,-92.88"/>
+<text xml:space="preserve" text-anchor="middle" x="779.04" y="-51.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">link back</text>
+</g>
+</g>
+</svg></div>
+    <p class="note"><b>What it guarantees.</b> Fail-closed points: relay off at boot · actuation clamped 1000–8000 ms · the wheel keeps turning while Wi-Fi is down.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/main.cpp · protocol.cpp · sensors.cpp</span></span><span class="mono">docs/fsm/firmware-prod.dot</span></div>
+</section>
+<section class="s">
+  <div class="top"><span class="sec">Finite state machines</span><span class="no">03 / 08</span></div>
+  <div class="body">
+    <h2>Test bench image</h2>
+    <p class="lede">The ESP32-S3 bench build used for every hardware test. The menu never leaves the relay energised, and live mode is the only mode that can fire the lock from the relay.</p>
+    <div class="dgm"><svg width="594pt" height="354pt"
+ viewBox="0.00 0.00 594.00 354.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 343.51)">
+<title>tb</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-343.51 583.37,-343.51 583.37,10.8 -10.8,10.8"/>
+
+<g id="node1" class="node">
+<title>start</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="5.76" cy="-154.73" rx="5.76" ry="5.76"/>
+</g>
+
+<g id="node2" class="node">
+<title>boot</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M161.12,-181.46C161.12,-181.46 64.52,-181.46 64.52,-181.46 58.52,-181.46 52.52,-175.46 52.52,-169.46 52.52,-169.46 52.52,-140 52.52,-140 52.52,-134 58.52,-128 64.52,-128 64.52,-128 161.12,-128 161.12,-128 167.12,-128 173.12,-134 173.12,-140 173.12,-140 173.12,-169.46 173.12,-169.46 173.12,-175.46 167.12,-181.46 161.12,-181.46"/>
+<text xml:space="preserve" text-anchor="middle" x="112.82" y="-164.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">BOOT</text>
+<text xml:space="preserve" text-anchor="middle" x="112.82" y="-151.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">relay OFF</text>
+<text xml:space="preserve" text-anchor="middle" x="112.82" y="-137.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">banner + self&#45;test</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>start&#45;&gt;boot</title>
+<path fill="none" stroke="#64748b" d="M12.11,-154.73C18.75,-154.73 30.84,-154.73 44.37,-154.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="44,-157.01 50.5,-154.73 44,-152.46 44,-157.01"/>
+</g>
+
+<g id="node3" class="node">
+<title>menu</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M333.97,-174.71C333.97,-174.71 226.12,-174.71 226.12,-174.71 220.12,-174.71 214.12,-168.71 214.12,-162.71 214.12,-162.71 214.12,-146.75 214.12,-146.75 214.12,-140.75 220.12,-134.75 226.12,-134.75 226.12,-134.75 333.97,-134.75 333.97,-134.75 339.97,-134.75 345.97,-140.75 345.97,-146.75 345.97,-146.75 345.97,-162.71 345.97,-162.71 345.97,-168.71 339.97,-174.71 333.97,-174.71"/>
+<text xml:space="preserve" text-anchor="middle" x="280.04" y="-157.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">MENU</text>
+<text xml:space="preserve" text-anchor="middle" x="280.04" y="-144.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">serial + 5x4 keypad</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>boot&#45;&gt;menu</title>
+<path fill="none" stroke="#64748b" d="M173.47,-154.73C183.96,-154.73 194.98,-154.73 205.79,-154.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="205.6,-157.01 212.1,-154.73 205.6,-152.46 205.6,-157.01"/>
+</g>
+
+<g id="node4" class="node">
+<title>pin</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M547.07,-298.46C547.07,-298.46 458.72,-298.46 458.72,-298.46 452.72,-298.46 446.72,-292.46 446.72,-286.46 446.72,-286.46 446.72,-257 446.72,-257 446.72,-251 452.72,-245 458.72,-245 458.72,-245 547.07,-245 547.07,-245 553.07,-245 559.07,-251 559.07,-257 559.07,-257 559.07,-286.46 559.07,-286.46 559.07,-292.46 553.07,-298.46 547.07,-298.46"/>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-281.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">PIN ENTRY</text>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-268.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">masked digits</text>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-254.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">face verdict first</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>menu&#45;&gt;pin</title>
+<path fill="none" stroke="#64748b" d="M289.94,-174.92C302.62,-200.93 328.57,-245.14 365.97,-264.73 387.79,-276.15 414.37,-279.44 438.22,-279.31"/>
+<polygon fill="#64748b" stroke="#64748b" points="438.23,-281.59 444.68,-279.18 438.13,-277.04 438.23,-281.59"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-280.59" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">N</text>
+</g>
+
+<g id="node5" class="node">
+<title>live</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M539.94,-211.46C539.94,-211.46 465.84,-211.46 465.84,-211.46 459.84,-211.46 453.84,-205.46 453.84,-199.46 453.84,-199.46 453.84,-170 453.84,-170 453.84,-164 459.84,-158 465.84,-158 465.84,-158 539.94,-158 539.94,-158 545.94,-158 551.94,-164 551.94,-170 551.94,-170 551.94,-199.46 551.94,-199.46 551.94,-205.46 545.94,-211.46 539.94,-211.46"/>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-194.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">LIVE</text>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-181.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">long&#45;poll</text>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-167.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">relay CAN fire</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>menu&#45;&gt;live</title>
+<path fill="none" stroke="#64748b" d="M326.46,-175.28C339.01,-180 352.79,-184.33 365.97,-186.73 391.84,-191.44 420.95,-191.67 445.57,-190.43"/>
+<polygon fill="#64748b" stroke="#64748b" points="445.53,-192.71 451.88,-190.07 445.26,-188.17 445.53,-192.71"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-193.64" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">*</text>
+</g>
+
+<g id="node6" class="node">
+<title>keypad</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M523.07,-120.71C523.07,-120.71 482.72,-120.71 482.72,-120.71 476.72,-120.71 470.72,-114.71 470.72,-108.71 470.72,-108.71 470.72,-92.75 470.72,-92.75 470.72,-86.75 476.72,-80.75 482.72,-80.75 482.72,-80.75 523.07,-80.75 523.07,-80.75 529.07,-80.75 535.07,-86.75 535.07,-92.75 535.07,-92.75 535.07,-108.71 535.07,-108.71 535.07,-114.71 529.07,-120.71 523.07,-120.71"/>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-103.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">KEYPAD</text>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-90.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">monitor</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>menu&#45;&gt;keypad</title>
+<path fill="none" stroke="#64748b" d="M346.41,-138.75C384.21,-129.51 430.51,-118.18 462.71,-110.31"/>
+<polygon fill="#64748b" stroke="#64748b" points="462.93,-112.6 468.7,-108.85 461.85,-108.18 462.93,-112.6"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-135.27" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">2</text>
+</g>
+
+<g id="node7" class="node">
+<title>test</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M560.57,-53.46C560.57,-53.46 445.22,-53.46 445.22,-53.46 439.22,-53.46 433.22,-47.46 433.22,-41.46 433.22,-41.46 433.22,-12 433.22,-12 433.22,-6 439.22,0 445.22,0 445.22,0 560.57,0 560.57,0 566.57,0 572.57,-6 572.57,-12 572.57,-12 572.57,-41.46 572.57,-41.46 572.57,-47.46 566.57,-53.46 560.57,-53.46"/>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-36.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">TESTS</text>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-23.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">1 3 4 5&#45;0 K P Q A B U</text>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-9.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">C G T #</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>menu&#45;&gt;test</title>
+<path fill="none" stroke="#64748b" d="M301.24,-134.32C317.6,-118.61 341.83,-97.18 365.97,-82.48 384.4,-71.25 405.5,-61.36 425.48,-53.14"/>
+<polygon fill="#64748b" stroke="#64748b" points="426.21,-55.3 431.38,-50.76 424.51,-51.08 426.21,-55.3"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-85.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">other keys</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>pin&#45;&gt;menu</title>
+<path fill="none" stroke="#64748b" d="M446.35,-246.75C421.47,-235.16 391.94,-220.84 365.97,-206.73 350.43,-198.28 333.74,-188.28 319.31,-179.32"/>
+<polygon fill="#64748b" stroke="#64748b" points="320.85,-177.6 314.13,-176.08 318.44,-181.46 320.85,-177.6"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-232.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">S / done</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>pin&#45;&gt;pin</title>
+<path fill="none" stroke="#64748b" d="M481.98,-298.84C479.99,-310.97 486.96,-321.46 502.89,-321.46 515.22,-321.46 522.18,-315.18 523.78,-306.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="526.05,-306.86 523.8,-300.35 521.5,-306.85 526.05,-306.86"/>
+<text xml:space="preserve" text-anchor="middle" x="502.89" y="-324.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">digit</text>
+</g>
+
+<g id="edge9" class="edge">
+<title>live&#45;&gt;menu</title>
+<path fill="none" stroke="#64748b" d="M453.54,-178.16C424.45,-174.21 386.84,-169.1 354.17,-164.66"/>
+<polygon fill="#64748b" stroke="#64748b" points="354.66,-162.43 347.91,-163.81 354.05,-166.94 354.66,-162.43"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-175.12" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">S</text>
+</g>
+
+<g id="edge10" class="edge">
+<title>keypad&#45;&gt;menu</title>
+<path fill="none" stroke="#64748b" d="M470.18,-97.92C442.2,-96.41 400.59,-96.54 365.97,-106.48 348.3,-111.55 330.37,-120.98 315.56,-130.16"/>
+<polygon fill="#64748b" stroke="#64748b" points="314.53,-128.13 310.27,-133.54 316.98,-131.96 314.53,-128.13"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-109.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">S</text>
+</g>
+
+<g id="edge11" class="edge">
+<title>test&#45;&gt;menu</title>
+<path fill="none" stroke="#64748b" d="M432.88,-24.18C410.34,-26.02 385.98,-31.05 365.97,-42.48 332.03,-61.88 307.35,-100.86 293.61,-127.38"/>
+<polygon fill="#64748b" stroke="#64748b" points="291.59,-126.32 290.7,-133.15 295.65,-128.37 291.59,-126.32"/>
+<text xml:space="preserve" text-anchor="middle" x="389.59" y="-45.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">done</text>
+</g>
+</g>
+</svg></div>
+    <p class="note"><b>What it guarantees.</b> PIN entry verifies against NVS and asks the relay for a fresh face verdict first; test mode is the only place where a pulse can exceed the production clamp.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/testbench_main.cpp</span></span><span class="mono">docs/fsm/firmware-testbench.dot</span></div>
+</section>
+<section class="s">
+  <div class="top"><span class="sec">Finite state machines</span><span class="no">04 / 08</span></div>
+  <div class="body">
+    <h2>PIN lifecycle</h2>
+    <p class="lede">The board is the only PIN authority. A PIN exists as a salted PBKDF2 hash in NVS; the plaintext leaves the board exactly once, in the pin-notification request.</p>
+    <div class="dgm"><svg width="567pt" height="253pt"
+ viewBox="0.00 0.00 567.00 253.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 241.76)">
+<title>pin</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-241.76 556.12,-241.76 556.12,10.8 -10.8,10.8"/>
+
+<g id="node1" class="node">
+<title>start</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="5.76" cy="-79.98" rx="5.76" ry="5.76"/>
+</g>
+
+<g id="node2" class="node">
+<title>empty</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M105.62,-99.96C105.62,-99.96 64.52,-99.96 64.52,-99.96 58.52,-99.96 52.52,-93.96 52.52,-87.96 52.52,-87.96 52.52,-72 52.52,-72 52.52,-66 58.52,-60 64.52,-60 64.52,-60 105.62,-60 105.62,-60 111.62,-60 117.62,-66 117.62,-72 117.62,-72 117.62,-87.96 117.62,-87.96 117.62,-93.96 111.62,-99.96 105.62,-99.96"/>
+<text xml:space="preserve" text-anchor="middle" x="85.07" y="-83.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">EMPTY</text>
+<text xml:space="preserve" text-anchor="middle" x="85.07" y="-69.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">no hash</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>start&#45;&gt;empty</title>
+<path fill="none" stroke="#64748b" d="M12.07,-79.98C18.91,-79.98 31.43,-79.98 44.13,-79.98"/>
+<polygon fill="#64748b" stroke="#64748b" points="44,-82.26 50.5,-79.98 44,-77.71 44,-82.26"/>
+</g>
+
+<g id="node3" class="node">
+<title>active</title>
+<path fill="#fef7e6" stroke="#b7791f" stroke-width="1.2" d="M341.97,-138.96C341.97,-138.96 241.62,-138.96 241.62,-138.96 235.62,-138.96 229.62,-132.96 229.62,-126.96 229.62,-126.96 229.62,-111 229.62,-111 229.62,-105 235.62,-99 241.62,-99 241.62,-99 341.97,-99 341.97,-99 347.97,-99 353.97,-105 353.97,-111 353.97,-111 353.97,-126.96 353.97,-126.96 353.97,-132.96 347.97,-138.96 341.97,-138.96"/>
+<text xml:space="preserve" text-anchor="middle" x="291.79" y="-122.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ACTIVE</text>
+<text xml:space="preserve" text-anchor="middle" x="291.79" y="-108.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">hash + salt in NVS</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>empty&#45;&gt;active</title>
+<path fill="none" stroke="#64748b" d="M117.99,-76.33C143.19,-74.35 179.08,-73.54 209.62,-80.48 223.1,-83.54 236.97,-89.1 249.35,-95.05"/>
+<polygon fill="#64748b" stroke="#64748b" points="248.26,-97.05 255.1,-97.91 250.29,-92.98 248.26,-97.05"/>
+<text xml:space="preserve" text-anchor="middle" x="173.62" y="-94.43" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">issue_pin</text>
+<text xml:space="preserve" text-anchor="middle" x="173.62" y="-83.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">TTL 1&#45;1440 min</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>active&#45;&gt;empty</title>
+<path fill="none" stroke="#64748b" d="M229.19,-117.69C200.89,-115.89 167.13,-112.04 137.62,-103.98 133.57,-102.87 129.45,-101.47 125.38,-99.91"/>
+<polygon fill="#64748b" stroke="#64748b" points="126.44,-97.88 119.56,-97.51 124.71,-102.09 126.44,-97.88"/>
+<text xml:space="preserve" text-anchor="middle" x="173.62" y="-118.71" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">revoke</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>active&#45;&gt;active</title>
+<path fill="none" stroke="#64748b" d="M272.18,-139.32C268.18,-151.05 274.72,-161.96 291.79,-161.96 305,-161.96 311.91,-155.43 312.5,-147.05"/>
+<polygon fill="#64748b" stroke="#64748b" points="314.79,-146.93 311.62,-140.82 310.28,-147.57 314.79,-146.93"/>
+<text xml:space="preserve" text-anchor="middle" x="291.79" y="-175.91" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">re&#45;issue</text>
+<text xml:space="preserve" text-anchor="middle" x="291.79" y="-164.66" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">new salt</text>
+</g>
+
+<g id="node4" class="node">
+<title>used</title>
+<path fill="#fdecec" stroke="#c53030" stroke-width="1.2" d="M524.69,-230.96C524.69,-230.96 471.59,-230.96 471.59,-230.96 465.59,-230.96 459.59,-224.96 459.59,-218.96 459.59,-218.96 459.59,-203 459.59,-203 459.59,-197 465.59,-191 471.59,-191 471.59,-191 524.69,-191 524.69,-191 530.69,-191 536.69,-197 536.69,-203 536.69,-203 536.69,-218.96 536.69,-218.96 536.69,-224.96 530.69,-230.96 524.69,-230.96"/>
+<text xml:space="preserve" text-anchor="middle" x="498.14" y="-214.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">USED</text>
+<text xml:space="preserve" text-anchor="middle" x="498.14" y="-200.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">single use</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>active&#45;&gt;used</title>
+<path fill="none" stroke="#64748b" d="M338.4,-139.51C372.33,-154.79 418.42,-175.54 452.2,-190.75"/>
+<polygon fill="#64748b" stroke="#64748b" points="450.97,-192.69 457.83,-193.28 452.84,-188.54 450.97,-192.69"/>
+<text xml:space="preserve" text-anchor="middle" x="402.47" y="-181.3" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">verify ok</text>
+</g>
+
+<g id="node5" class="node">
+<title>locked</title>
+<path fill="#fdecec" stroke="#c53030" stroke-width="1.2" d="M533.32,-138.96C533.32,-138.96 462.97,-138.96 462.97,-138.96 456.97,-138.96 450.97,-132.96 450.97,-126.96 450.97,-126.96 450.97,-111 450.97,-111 450.97,-105 456.97,-99 462.97,-99 462.97,-99 533.32,-99 533.32,-99 539.32,-99 545.32,-105 545.32,-111 545.32,-111 545.32,-126.96 545.32,-126.96 545.32,-132.96 539.32,-138.96 533.32,-138.96"/>
+<text xml:space="preserve" text-anchor="middle" x="498.14" y="-122.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">LOCKED OUT</text>
+<text xml:space="preserve" text-anchor="middle" x="498.14" y="-108.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">5 min</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>active&#45;&gt;locked</title>
+<path fill="none" stroke="#64748b" d="M354.4,-118.77C361.01,-118.75 367.63,-118.74 373.97,-118.73 399.3,-118.69 405.64,-118.68 430.97,-118.73 434.82,-118.74 438.8,-118.75 442.8,-118.76"/>
+<polygon fill="#64748b" stroke="#64748b" points="442.49,-121.03 448.99,-118.78 442.5,-116.48 442.49,-121.03"/>
+<text xml:space="preserve" text-anchor="middle" x="402.47" y="-121.43" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">3 wrong</text>
+</g>
+
+<g id="node6" class="node">
+<title>expired</title>
+<path fill="#fdecec" stroke="#c53030" stroke-width="1.2" d="M524.32,-39.96C524.32,-39.96 471.97,-39.96 471.97,-39.96 465.97,-39.96 459.97,-33.96 459.97,-27.96 459.97,-27.96 459.97,-12 459.97,-12 459.97,-6 465.97,0 471.97,0 471.97,0 524.32,0 524.32,0 530.32,0 536.32,-6 536.32,-12 536.32,-12 536.32,-27.96 536.32,-27.96 536.32,-33.96 530.32,-39.96 524.32,-39.96"/>
+<text xml:space="preserve" text-anchor="middle" x="498.14" y="-23.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">EXPIRED</text>
+<text xml:space="preserve" text-anchor="middle" x="498.14" y="-9.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">clock only</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>active&#45;&gt;expired</title>
+<path fill="none" stroke="#64748b" d="M335.14,-98.47C369.55,-81.79 417.95,-58.35 452.87,-41.43"/>
+<polygon fill="#64748b" stroke="#64748b" points="453.45,-43.68 458.31,-38.8 451.46,-39.58 453.45,-43.68"/>
+<text xml:space="preserve" text-anchor="middle" x="402.47" y="-81.05" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">t &gt; expires</text>
+</g>
+
+<g id="edge9" class="edge">
+<title>used&#45;&gt;empty</title>
+<path fill="none" stroke="#64748b" d="M459.23,-213.88C406.32,-216.66 308.03,-217.18 229.62,-190.98 180.24,-174.48 134.8,-133.03 108.79,-105.72"/>
+<polygon fill="#64748b" stroke="#64748b" points="110.68,-104.41 104.57,-101.22 107.36,-107.52 110.68,-104.41"/>
+<text xml:space="preserve" text-anchor="middle" x="291.79" y="-215.94" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">revoke</text>
+</g>
+
+<g id="edge11" class="edge">
+<title>locked&#45;&gt;empty</title>
+<path fill="none" stroke="#64748b" d="M482.66,-98.54C470.72,-83.6 452.33,-64.52 430.97,-55.98 326.86,-14.35 191.05,-46.25 125.23,-66.54"/>
+<polygon fill="#64748b" stroke="#64748b" points="124.9,-64.26 119.38,-68.38 126.26,-68.6 124.9,-64.26"/>
+<text xml:space="preserve" text-anchor="middle" x="291.79" y="-44.48" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">revoke</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>locked&#45;&gt;active</title>
+<path fill="none" stroke="#64748b" d="M450.65,-128.49C444.07,-129.52 437.37,-130.4 430.97,-130.98 405.74,-133.25 399.24,-132.84 373.97,-130.98 370.07,-130.69 366.08,-130.33 362.06,-129.91"/>
+<polygon fill="#64748b" stroke="#64748b" points="362.51,-127.67 355.8,-129.21 362.01,-132.2 362.51,-127.67"/>
+<text xml:space="preserve" text-anchor="middle" x="402.47" y="-135.23" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">5 min / clear</text>
+</g>
+
+<g id="edge10" class="edge">
+<title>expired&#45;&gt;empty</title>
+<path fill="none" stroke="#64748b" d="M459.77,-17.26C407.92,-14.1 311.3,-10.42 229.62,-19.73 187.92,-24.48 175.64,-23.21 137.62,-40.98 129.84,-44.62 122.1,-49.57 115.07,-54.72"/>
+<polygon fill="#64748b" stroke="#64748b" points="113.83,-52.81 110.05,-58.56 116.59,-56.42 113.83,-52.81"/>
+<text xml:space="preserve" text-anchor="middle" x="291.79" y="-22.43" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">revoke</text>
+</g>
+</g>
+</svg></div>
+    <p class="note"><b>What it guarantees.</b> Single use always; expiry needs a synced clock, lockout does not. Re-issue overwrites with a new salt, so an old PIN can never come back.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/pin_store.cpp · docs/project-overview.html</span></span><span class="mono">docs/fsm/pin-lifecycle.dot</span></div>
+</section>
+<section class="s">
+  <div class="top"><span class="sec">Finite state machines</span><span class="no">05 / 08</span></div>
+  <div class="body">
+    <h2>Theft alarm</h2>
+    <p class="lede">A parallel state machine in the sensor task, independent of the relay. It never energises the lock; it only makes noise and light, and reports a tamper event.</p>
+    <div class="dgm"><svg width="797pt" height="171pt"
+ viewBox="0.00 0.00 797.00 171.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 160.51)">
+<title>alarm</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-160.51 785.72,-160.51 785.72,10.8 -10.8,10.8"/>
+
+<g id="node1" class="node">
+<title>start</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="5.76" cy="-84.73" rx="5.76" ry="5.76"/>
+</g>
+
+<g id="node2" class="node">
+<title>disarmed</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M152.12,-104.71C152.12,-104.71 64.52,-104.71 64.52,-104.71 58.52,-104.71 52.52,-98.71 52.52,-92.71 52.52,-92.71 52.52,-76.75 52.52,-76.75 52.52,-70.75 58.52,-64.75 64.52,-64.75 64.52,-64.75 152.12,-64.75 152.12,-64.75 158.12,-64.75 164.12,-70.75 164.12,-76.75 164.12,-76.75 164.12,-92.71 164.12,-92.71 164.12,-98.71 158.12,-104.71 152.12,-104.71"/>
+<text xml:space="preserve" text-anchor="middle" x="108.32" y="-87.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">DISARMED</text>
+<text xml:space="preserve" text-anchor="middle" x="108.32" y="-74.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">lid open / unlock</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>start&#45;&gt;disarmed</title>
+<path fill="none" stroke="#64748b" d="M11.89,-84.73C18.5,-84.73 30.8,-84.73 44.42,-84.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="44.09,-87.01 50.59,-84.73 44.09,-82.46 44.09,-87.01"/>
+</g>
+
+<g id="node3" class="node">
+<title>arming</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M316.47,-149.71C316.47,-149.71 258.12,-149.71 258.12,-149.71 252.12,-149.71 246.12,-143.71 246.12,-137.71 246.12,-137.71 246.12,-121.75 246.12,-121.75 246.12,-115.75 252.12,-109.75 258.12,-109.75 258.12,-109.75 316.47,-109.75 316.47,-109.75 322.47,-109.75 328.47,-115.75 328.47,-121.75 328.47,-121.75 328.47,-137.71 328.47,-137.71 328.47,-143.71 322.47,-149.71 316.47,-149.71"/>
+<text xml:space="preserve" text-anchor="middle" x="287.29" y="-132.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ARMING</text>
+<text xml:space="preserve" text-anchor="middle" x="287.29" y="-119.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">quiet timer</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>disarmed&#45;&gt;arming</title>
+<path fill="none" stroke="#64748b" d="M151.7,-105.27C162.11,-109.64 173.35,-113.8 184.12,-116.73 201.48,-121.45 220.97,-124.47 238.24,-126.39"/>
+<polygon fill="#64748b" stroke="#64748b" points="237.8,-128.63 244.5,-127.04 238.27,-124.11 237.8,-128.63"/>
+<text xml:space="preserve" text-anchor="middle" x="205.12" y="-127.53" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">lid closed</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>arming&#45;&gt;disarmed</title>
+<path fill="none" stroke="#64748b" d="M245.7,-110.38C239.25,-107.79 232.57,-105.37 226.12,-103.48 208.88,-98.42 189.77,-94.63 172.1,-91.83"/>
+<polygon fill="#64748b" stroke="#64748b" points="172.89,-89.65 166.12,-90.92 172.2,-94.15 172.89,-89.65"/>
+<text xml:space="preserve" text-anchor="middle" x="205.12" y="-106.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">lid opens</text>
+</g>
+
+<g id="node4" class="node">
+<title>armed</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M501.07,-84.71C501.07,-84.71 427.72,-84.71 427.72,-84.71 421.72,-84.71 415.72,-78.71 415.72,-72.71 415.72,-72.71 415.72,-56.75 415.72,-56.75 415.72,-50.75 421.72,-44.75 427.72,-44.75 427.72,-44.75 501.07,-44.75 501.07,-44.75 507.07,-44.75 513.07,-50.75 513.07,-56.75 513.07,-56.75 513.07,-72.71 513.07,-72.71 513.07,-78.71 507.07,-84.71 501.07,-84.71"/>
+<text xml:space="preserve" text-anchor="middle" x="464.39" y="-67.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ARMED</text>
+<text xml:space="preserve" text-anchor="middle" x="464.39" y="-54.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">baseline pose</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>arming&#45;&gt;armed</title>
+<path fill="none" stroke="#64748b" d="M328.91,-114.65C352.35,-105.95 382.18,-94.88 407.78,-85.37"/>
+<polygon fill="#64748b" stroke="#64748b" points="408.51,-87.53 413.81,-83.14 406.93,-83.27 408.51,-87.53"/>
+<text xml:space="preserve" text-anchor="middle" x="372.09" y="-109.55" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">10 s quiet</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>armed&#45;&gt;disarmed</title>
+<path fill="none" stroke="#64748b" d="M415.49,-67.14C371.46,-69.38 304.38,-72.88 246.12,-76.23 222,-77.62 195.5,-79.24 172.29,-80.7"/>
+<polygon fill="#64748b" stroke="#64748b" points="172.41,-78.41 166.07,-81.09 172.7,-82.95 172.41,-78.41"/>
+<text xml:space="preserve" text-anchor="middle" x="287.29" y="-90.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">unlock</text>
+<text xml:space="preserve" text-anchor="middle" x="287.29" y="-78.93" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">(grace 30 s)</text>
+</g>
+
+<g id="node5" class="node">
+<title>alarm</title>
+<path fill="#fdecec" stroke="#c53030" stroke-width="1.2" d="M762.92,-53.46C762.92,-53.46 694.82,-53.46 694.82,-53.46 688.82,-53.46 682.82,-47.46 682.82,-41.46 682.82,-41.46 682.82,-12 682.82,-12 682.82,-6 688.82,0 694.82,0 694.82,0 762.92,0 762.92,0 768.92,0 774.92,-6 774.92,-12 774.92,-12 774.92,-41.46 774.92,-41.46 774.92,-47.46 768.92,-53.46 762.92,-53.46"/>
+<text xml:space="preserve" text-anchor="middle" x="728.87" y="-36.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ALARM</text>
+<text xml:space="preserve" text-anchor="middle" x="728.87" y="-23.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">siren + LEDs</text>
+<text xml:space="preserve" text-anchor="middle" x="728.87" y="-9.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">relay NEVER</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>armed&#45;&gt;alarm</title>
+<path fill="none" stroke="#64748b" d="M513.54,-57.76C559.1,-51.16 627.36,-41.28 674.55,-34.45"/>
+<polygon fill="#64748b" stroke="#64748b" points="674.63,-36.74 680.73,-33.55 673.97,-32.23 674.63,-36.74"/>
+<text xml:space="preserve" text-anchor="middle" x="597.94" y="-79.74" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">tilt &gt;15 deg 1.5 s</text>
+<text xml:space="preserve" text-anchor="middle" x="597.94" y="-68.49" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">or 2 shocks &gt;0.8 g / 600 ms</text>
+<text xml:space="preserve" text-anchor="middle" x="597.94" y="-57.24" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">or lid forced</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>alarm&#45;&gt;disarmed</title>
+<path fill="none" stroke="#64748b" d="M682.26,-25.72C621.35,-24.84 510.17,-24.86 415.72,-33.73 330.89,-41.7 234.07,-59.26 172.36,-71.53"/>
+<polygon fill="#64748b" stroke="#64748b" points="172.05,-69.27 166.12,-72.78 172.94,-73.74 172.05,-69.27"/>
+<text xml:space="preserve" text-anchor="middle" x="372.09" y="-43.95" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">V (silence)</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>alarm&#45;&gt;alarm</title>
+<path fill="none" stroke="#64748b" d="M704.71,-53.84C702.4,-65.97 710.46,-76.46 728.87,-76.46 743.11,-76.46 751.15,-70.18 753,-61.73"/>
+<polygon fill="#64748b" stroke="#64748b" points="755.28,-61.86 753.03,-55.35 750.73,-61.85 755.28,-61.86"/>
+<text xml:space="preserve" text-anchor="middle" x="728.87" y="-90.41" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">siren 60 s cap</text>
+<text xml:space="preserve" text-anchor="middle" x="728.87" y="-79.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">LED keeps flashing</text>
+</g>
+</g>
+</svg></div>
+    <p class="note"><b>What it guarantees.</b> The arm timer is the box's quiet period after the lid closes. A commanded unlock excuses the next lid opening for 30 s, so a normal delivery is not a tamper.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">firmware/src/sensors.cpp · board_pins.h</span></span><span class="mono">docs/fsm/alarm.dot</span></div>
+</section>
+<section class="s">
+  <div class="top"><span class="sec">Finite state machines</span><span class="no">06 / 08</span></div>
+  <div class="body">
+    <h2>Camera page</h2>
+    <p class="lede">The webcam stand-in for the box camera. Off by default; the board's pin_entry telemetry turns it on, the unlock telemetry turns it off. No PIN and no login ever touch it.</p>
+    <div class="dgm"><svg width="955pt" height="220pt"
+ viewBox="0.00 0.00 955.00 220.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 209.26)">
+<title>cam</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-209.26 944.07,-209.26 944.07,10.8 -10.8,10.8"/>
+
+<g id="node1" class="node">
+<title>start</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="5.76" cy="-57.98" rx="5.76" ry="5.76"/>
+</g>
+
+<g id="node2" class="node">
+<title>warm</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M163.37,-77.96C163.37,-77.96 64.52,-77.96 64.52,-77.96 58.52,-77.96 52.52,-71.96 52.52,-65.96 52.52,-65.96 52.52,-50 52.52,-50 52.52,-44 58.52,-38 64.52,-38 64.52,-38 163.37,-38 163.37,-38 169.37,-38 175.37,-44 175.37,-50 175.37,-50 175.37,-65.96 175.37,-65.96 175.37,-71.96 169.37,-77.96 163.37,-77.96"/>
+<text xml:space="preserve" text-anchor="middle" x="113.94" y="-61.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">WARMING</text>
+<text xml:space="preserve" text-anchor="middle" x="113.94" y="-47.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">preload MediaPipe</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>start&#45;&gt;warm</title>
+<path fill="none" stroke="#64748b" d="M11.88,-57.98C18.45,-57.98 30.65,-57.98 44.36,-57.98"/>
+<polygon fill="#64748b" stroke="#64748b" points="44.1,-60.26 50.6,-57.98 44.1,-55.71 44.1,-60.26"/>
+</g>
+
+<g id="node3" class="node">
+<title>wait</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M340.47,-77.96C340.47,-77.96 283.62,-77.96 283.62,-77.96 277.62,-77.96 271.62,-71.96 271.62,-65.96 271.62,-65.96 271.62,-50 271.62,-50 271.62,-44 277.62,-38 283.62,-38 283.62,-38 340.47,-38 340.47,-38 346.47,-38 352.47,-44 352.47,-50 352.47,-50 352.47,-65.96 352.47,-65.96 352.47,-71.96 346.47,-77.96 340.47,-77.96"/>
+<text xml:space="preserve" text-anchor="middle" x="312.04" y="-61.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">WAIT PIN</text>
+<text xml:space="preserve" text-anchor="middle" x="312.04" y="-47.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">camera off</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>warm&#45;&gt;wait</title>
+<path fill="none" stroke="#64748b" d="M175.92,-57.98C204.04,-57.98 236.93,-57.98 263.23,-57.98"/>
+<polygon fill="#64748b" stroke="#64748b" points="263.15,-60.26 269.65,-57.98 263.15,-55.71 263.15,-60.26"/>
+<text xml:space="preserve" text-anchor="middle" x="223.49" y="-60.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">model ready</text>
+</g>
+
+<g id="node4" class="node">
+<title>req</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M521.32,-131.96C521.32,-131.96 447.22,-131.96 447.22,-131.96 441.22,-131.96 435.22,-125.96 435.22,-119.96 435.22,-119.96 435.22,-104 435.22,-104 435.22,-98 441.22,-92 447.22,-92 447.22,-92 521.32,-92 521.32,-92 527.32,-92 533.32,-98 533.32,-104 533.32,-104 533.32,-119.96 533.32,-119.96 533.32,-125.96 527.32,-131.96 521.32,-131.96"/>
+<text xml:space="preserve" text-anchor="middle" x="484.27" y="-115.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">REQUESTING</text>
+<text xml:space="preserve" text-anchor="middle" x="484.27" y="-101.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">getUserMedia</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>wait&#45;&gt;req</title>
+<path fill="none" stroke="#64748b" d="M352.96,-70.64C375.13,-77.68 403.07,-86.54 427.39,-94.25"/>
+<polygon fill="#64748b" stroke="#64748b" points="426.48,-96.35 433.37,-96.15 427.86,-92.02 426.48,-96.35"/>
+<text xml:space="preserve" text-anchor="middle" x="393.84" y="-92.52" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">pin_entry</text>
+</g>
+
+<g id="node5" class="node">
+<title>run</title>
+<path fill="#e7f6ee" stroke="#2f855a" stroke-width="1.2" d="M735.92,-152.96C735.92,-152.96 632.57,-152.96 632.57,-152.96 626.57,-152.96 620.57,-146.96 620.57,-140.96 620.57,-140.96 620.57,-125 620.57,-125 620.57,-119 626.57,-113 632.57,-113 632.57,-113 735.92,-113 735.92,-113 741.92,-113 747.92,-119 747.92,-125 747.92,-125 747.92,-140.96 747.92,-140.96 747.92,-146.96 741.92,-152.96 735.92,-152.96"/>
+<text xml:space="preserve" text-anchor="middle" x="684.24" y="-136.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">RUNNING</text>
+<text xml:space="preserve" text-anchor="middle" x="684.24" y="-122.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">detect + heartbeat</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>req&#45;&gt;run</title>
+<path fill="none" stroke="#64748b" d="M533.7,-117.12C557.25,-119.62 586.02,-122.67 612.01,-125.42"/>
+<polygon fill="#64748b" stroke="#64748b" points="611.77,-127.69 618.47,-126.11 612.25,-123.16 611.77,-127.69"/>
+<text xml:space="preserve" text-anchor="middle" x="576.94" y="-126.44" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">granted</text>
+</g>
+
+<g id="node6" class="node">
+<title>err</title>
+<path fill="#fdecec" stroke="#c53030" stroke-width="1.2" d="M724.67,-81.96C724.67,-81.96 643.82,-81.96 643.82,-81.96 637.82,-81.96 631.82,-75.96 631.82,-69.96 631.82,-69.96 631.82,-54 631.82,-54 631.82,-48 637.82,-42 643.82,-42 643.82,-42 724.67,-42 724.67,-42 730.67,-42 736.67,-48 736.67,-54 736.67,-54 736.67,-69.96 736.67,-69.96 736.67,-75.96 730.67,-81.96 724.67,-81.96"/>
+<text xml:space="preserve" text-anchor="middle" x="684.24" y="-65.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ERROR</text>
+<text xml:space="preserve" text-anchor="middle" x="684.24" y="-51.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">HTTPS / denied</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>req&#45;&gt;err</title>
+<path fill="none" stroke="#64748b" d="M533.7,-99.75C560.92,-92.87 595.1,-84.24 623.92,-76.96"/>
+<polygon fill="#64748b" stroke="#64748b" points="624.29,-79.22 630.04,-75.42 623.18,-74.8 624.29,-79.22"/>
+<text xml:space="preserve" text-anchor="middle" x="576.94" y="-97.08" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">denied</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>run&#45;&gt;run</title>
+<path fill="none" stroke="#64748b" d="M665.23,-153.32C661.35,-165.05 667.69,-175.96 684.24,-175.96 697.05,-175.96 703.74,-169.43 704.32,-161.05"/>
+<polygon fill="#64748b" stroke="#64748b" points="706.61,-160.95 703.47,-154.82 702.1,-161.57 706.61,-160.95"/>
+<text xml:space="preserve" text-anchor="middle" x="684.24" y="-189.91" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">3 s verdict</text>
+<text xml:space="preserve" text-anchor="middle" x="684.24" y="-178.66" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">2 s snapshot</text>
+</g>
+
+<g id="node7" class="node">
+<title>off</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M921.27,-39.96C921.27,-39.96 858.42,-39.96 858.42,-39.96 852.42,-39.96 846.42,-33.96 846.42,-27.96 846.42,-27.96 846.42,-12 846.42,-12 846.42,-6 852.42,0 858.42,0 858.42,0 921.27,0 921.27,0 927.27,0 933.27,-6 933.27,-12 933.27,-12 933.27,-27.96 933.27,-27.96 933.27,-33.96 927.27,-39.96 921.27,-39.96"/>
+<text xml:space="preserve" text-anchor="middle" x="889.84" y="-23.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">OFF</text>
+<text xml:space="preserve" text-anchor="middle" x="889.84" y="-9.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">after unlock</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>run&#45;&gt;off</title>
+<path fill="none" stroke="#64748b" d="M722.12,-112.52C756.74,-93.3 808.58,-64.53 845.24,-44.18"/>
+<polygon fill="#64748b" stroke="#64748b" points="846,-46.36 850.58,-41.22 843.79,-42.38 846,-46.36"/>
+<text xml:space="preserve" text-anchor="middle" x="797.17" y="-89.3" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">unlock event</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>err&#45;&gt;wait</title>
+<path fill="none" stroke="#64748b" d="M631.32,-61.42C559.39,-60.64 430.44,-59.25 360.8,-58.5"/>
+<polygon fill="#64748b" stroke="#64748b" points="361.05,-56.22 354.53,-58.43 361,-60.77 361.05,-56.22"/>
+<text xml:space="preserve" text-anchor="middle" x="484.27" y="-63.01" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">next entry</text>
+</g>
+
+<g id="edge9" class="edge">
+<title>off&#45;&gt;wait</title>
+<path fill="none" stroke="#64748b" d="M846.07,-21.12C793.09,-22.67 700.12,-25.86 620.57,-30.98 528.43,-36.91 421.05,-47.09 360.65,-53.11"/>
+<polygon fill="#64748b" stroke="#64748b" points="360.56,-50.83 354.31,-53.74 361.01,-55.36 360.56,-50.83"/>
+<text xml:space="preserve" text-anchor="middle" x="576.94" y="-38.31" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">next entry</text>
+</g>
+</g>
+</svg></div>
+    <p class="note"><b>What it guarantees.</b> The verdict is a heartbeat, not a session: 3 s while visible, expiry after 10 s, pagehide beacons false. A hidden or closed tab cannot leave a yes behind.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">frontend/public/camera.js · server/index.mjs</span></span><span class="mono">docs/fsm/camera-page.dot</span></div>
+</section>
+<section class="s">
+  <div class="top"><span class="sec">Finite state machines</span><span class="no">07 / 08</span></div>
+  <div class="body">
+    <h2>Relay command queue</h2>
+    <p class="lede">Every actuator command is a request with an expiry and a single owner. The queue holds it for at most 60 s, the board dedupes ids, and only an ack resolves the caller.</p>
+    <div class="dgm"><svg width="623pt" height="174pt"
+ viewBox="0.00 0.00 623.00 174.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 162.8)">
+<title>cmd</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-162.8 611.99,-162.8 611.99,10.8 -10.8,10.8"/>
+
+<g id="node1" class="node">
+<title>start</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="5.76" cy="-57" rx="5.76" ry="5.76"/>
+</g>
+
+<g id="node3" class="node">
+<title>queued</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M109.37,-76.98C109.37,-76.98 64.52,-76.98 64.52,-76.98 58.52,-76.98 52.52,-70.98 52.52,-64.98 52.52,-64.98 52.52,-49.02 52.52,-49.02 52.52,-43.02 58.52,-37.02 64.52,-37.02 64.52,-37.02 109.37,-37.02 109.37,-37.02 115.37,-37.02 121.37,-43.02 121.37,-49.02 121.37,-49.02 121.37,-64.98 121.37,-64.98 121.37,-70.98 115.37,-76.98 109.37,-76.98"/>
+<text xml:space="preserve" text-anchor="middle" x="86.94" y="-60.05" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">QUEUED</text>
+<text xml:space="preserve" text-anchor="middle" x="86.94" y="-46.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ttl 60 s</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>start&#45;&gt;queued</title>
+<path fill="none" stroke="#64748b" d="M11.96,-57C18.74,-57 31.26,-57 44.1,-57"/>
+<polygon fill="#64748b" stroke="#64748b" points="44.08,-59.28 50.58,-57 44.08,-54.73 44.08,-59.28"/>
+</g>
+
+<g id="node2" class="node">
+<title>done</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="591.43" cy="-73" rx="5.76" ry="5.76"/>
+<ellipse fill="none" stroke="#0f172a" stroke-width="1.2" cx="591.43" cy="-73" rx="9.76" ry="9.76"/>
+</g>
+
+<g id="node4" class="node">
+<title>delivered</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M348.72,-109.98C348.72,-109.98 290.37,-109.98 290.37,-109.98 284.37,-109.98 278.37,-103.98 278.37,-97.98 278.37,-97.98 278.37,-82.02 278.37,-82.02 278.37,-76.02 284.37,-70.02 290.37,-70.02 290.37,-70.02 348.72,-70.02 348.72,-70.02 354.72,-70.02 360.72,-76.02 360.72,-82.02 360.72,-82.02 360.72,-97.98 360.72,-97.98 360.72,-103.98 354.72,-109.98 348.72,-109.98"/>
+<text xml:space="preserve" text-anchor="middle" x="319.54" y="-93.05" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">DELIVERED</text>
+<text xml:space="preserve" text-anchor="middle" x="319.54" y="-79.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">long&#45;poll</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>queued&#45;&gt;delivered</title>
+<path fill="none" stroke="#64748b" d="M121.77,-74.44C128.13,-77.07 134.85,-79.43 141.37,-81 183.96,-91.26 233.92,-92.9 269.91,-92.33"/>
+<polygon fill="#64748b" stroke="#64748b" points="269.86,-94.6 276.32,-92.19 269.77,-90.06 269.86,-94.6"/>
+<text xml:space="preserve" text-anchor="middle" x="199.87" y="-95.12" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">GET /commands?wait=20</text>
+</g>
+
+<g id="node7" class="node">
+<title>expired</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M436.82,-36C436.82,-36 392.72,-36 392.72,-36 386.72,-36 380.72,-30 380.72,-24 380.72,-24 380.72,-12 380.72,-12 380.72,-6 386.72,0 392.72,0 392.72,0 436.82,0 436.82,0 442.82,0 448.82,-6 448.82,-12 448.82,-12 448.82,-24 448.82,-24 448.82,-30 442.82,-36 436.82,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="414.77" y="-14.3" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">EXPIRED</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>queued&#45;&gt;expired</title>
+<path fill="none" stroke="#64748b" d="M121.21,-36.53C127.69,-33.38 134.58,-30.58 141.37,-28.75 220.92,-7.34 318.23,-10.07 372.37,-14.02"/>
+<polygon fill="#64748b" stroke="#64748b" points="372.19,-16.29 378.85,-14.52 372.54,-11.75 372.19,-16.29"/>
+<text xml:space="preserve" text-anchor="middle" x="199.87" y="-31.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">60 s</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>delivered&#45;&gt;queued</title>
+<path fill="none" stroke="#64748b" d="M291.85,-69.52C281.89,-63.08 270.14,-56.79 258.37,-53.5 215.58,-41.54 164.36,-44.81 129.31,-49.56"/>
+<polygon fill="#64748b" stroke="#64748b" points="129.26,-47.27 123.15,-50.45 129.91,-51.78 129.26,-47.27"/>
+<text xml:space="preserve" text-anchor="middle" x="199.87" y="-67.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">socket closed</text>
+<text xml:space="preserve" text-anchor="middle" x="199.87" y="-56.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">(requeue)</text>
+</g>
+
+<g id="node5" class="node">
+<title>acked</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M522.29,-152C522.29,-152 487.19,-152 487.19,-152 481.19,-152 475.19,-146 475.19,-140 475.19,-140 475.19,-128 475.19,-128 475.19,-122 481.19,-116 487.19,-116 487.19,-116 522.29,-116 522.29,-116 528.29,-116 534.29,-122 534.29,-128 534.29,-128 534.29,-140 534.29,-140 534.29,-146 528.29,-152 522.29,-152"/>
+<text xml:space="preserve" text-anchor="middle" x="504.74" y="-130.3" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ACKED</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>delivered&#45;&gt;acked</title>
+<path fill="none" stroke="#64748b" d="M361.2,-99.77C392.98,-107.4 436.75,-117.91 467.38,-125.27"/>
+<polygon fill="#64748b" stroke="#64748b" points="466.54,-127.4 473.39,-126.71 467.6,-122.98 466.54,-127.4"/>
+<text xml:space="preserve" text-anchor="middle" x="414.77" y="-122.47" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">POST /ack</text>
+</g>
+
+<g id="node6" class="node">
+<title>timeout</title>
+<path fill="#eef7f4" stroke="#2f7d6d" stroke-width="1.2" d="M528.67,-92.98C528.67,-92.98 480.82,-92.98 480.82,-92.98 474.82,-92.98 468.82,-86.98 468.82,-80.98 468.82,-80.98 468.82,-65.02 468.82,-65.02 468.82,-59.02 474.82,-53.02 480.82,-53.02 480.82,-53.02 528.67,-53.02 528.67,-53.02 534.67,-53.02 540.67,-59.02 540.67,-65.02 540.67,-65.02 540.67,-80.98 540.67,-80.98 540.67,-86.98 534.67,-92.98 528.67,-92.98"/>
+<text xml:space="preserve" text-anchor="middle" x="504.74" y="-76.05" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">TIMEOUT</text>
+<text xml:space="preserve" text-anchor="middle" x="504.74" y="-62.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">15 s</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>delivered&#45;&gt;timeout</title>
+<path fill="none" stroke="#64748b" d="M361.2,-86.23C390.72,-83.49 430.58,-79.79 460.64,-77"/>
+<polygon fill="#64748b" stroke="#64748b" points="460.68,-79.28 466.95,-76.41 460.26,-74.75 460.68,-79.28"/>
+<text xml:space="preserve" text-anchor="middle" x="414.77" y="-86.72" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">no ack</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>acked&#45;&gt;done</title>
+<path fill="none" stroke="#64748b" d="M531.15,-115.7C545.98,-105.02 564.12,-91.95 576.4,-83.11"/>
+<polygon fill="#64748b" stroke="#64748b" points="577.71,-84.97 581.65,-79.32 575.05,-81.28 577.71,-84.97"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>timeout&#45;&gt;done</title>
+<path fill="none" stroke="#64748b" d="M541.17,-73C552.3,-73 564.08,-73 573.33,-73"/>
+<polygon fill="#64748b" stroke="#64748b" points="573.31,-75.28 579.81,-73 573.31,-70.73 573.31,-75.28"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>expired&#45;&gt;done</title>
+<path fill="none" stroke="#64748b" d="M449.31,-21.07C475,-24.21 510.96,-30.36 540.67,-42 553.79,-47.14 567.26,-55.78 576.88,-62.64"/>
+<polygon fill="#64748b" stroke="#64748b" points="575.33,-64.33 581.92,-66.34 578.03,-60.66 575.33,-64.33"/>
+</g>
+</g>
+</svg></div>
+    <p class="note"><b>What it guarantees.</b> A closed socket re-queues the command instead of losing it; an undelivered command is cancelled rather than fired late.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">server/index.mjs · firmware/src/protocol.cpp</span></span><span class="mono">docs/fsm/command-queue.dot</span></div>
+</section>
+<section class="s">
+  <div class="top"><span class="sec">Finite state machines</span><span class="no">08 / 08</span></div>
+  <div class="body">
+    <h2>Device presence</h2>
+    <p class="lede">The relay's only liveness signal is the device heartbeat: every authenticated hit refreshes lastSeen, and a 60 s gap makes the box offline for every admin action.</p>
+    <div class="dgm half"><svg width="424pt" height="64pt"
+ viewBox="0.00 0.00 424.00 64.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(10.8 53.55)">
+<title>online</title>
+<polygon fill="white" stroke="none" points="-10.8,10.8 -10.8,-53.55 413.52,-53.55 413.52,10.8 -10.8,10.8"/>
+
+<g id="node1" class="node">
+<title>start</title>
+<ellipse fill="#0f172a" stroke="#0f172a" stroke-width="1.2" cx="5.76" cy="-22.77" rx="5.76" ry="5.76"/>
+</g>
+
+<g id="node2" class="node">
+<title>offline</title>
+<path fill="#fdecec" stroke="#c53030" stroke-width="1.2" d="M149.12,-42.75C149.12,-42.75 64.52,-42.75 64.52,-42.75 58.52,-42.75 52.52,-36.75 52.52,-30.75 52.52,-30.75 52.52,-14.79 52.52,-14.79 52.52,-8.79 58.52,-2.79 64.52,-2.79 64.52,-2.79 149.12,-2.79 149.12,-2.79 155.12,-2.79 161.12,-8.79 161.12,-14.79 161.12,-14.79 161.12,-30.75 161.12,-30.75 161.12,-36.75 155.12,-42.75 149.12,-42.75"/>
+<text xml:space="preserve" text-anchor="middle" x="106.82" y="-25.82" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">OFFLINE</text>
+<text xml:space="preserve" text-anchor="middle" x="106.82" y="-12.32" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">lastSeen &gt; 60 s</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>start&#45;&gt;offline</title>
+<path fill="none" stroke="#64748b" d="M12.09,-22.77C18.74,-22.77 30.88,-22.77 44.28,-22.77"/>
+<polygon fill="#64748b" stroke="#64748b" points="44.26,-25.04 50.76,-22.77 44.26,-20.49 44.26,-25.04"/>
+</g>
+
+<g id="node3" class="node">
+<title>online</title>
+<path fill="#e7f6ee" stroke="#2f855a" stroke-width="1.2" d="M390.72,-42.75C390.72,-42.75 297.12,-42.75 297.12,-42.75 291.12,-42.75 285.12,-36.75 285.12,-30.75 285.12,-30.75 285.12,-14.79 285.12,-14.79 285.12,-8.79 291.12,-2.79 297.12,-2.79 297.12,-2.79 390.72,-2.79 390.72,-2.79 396.72,-2.79 402.72,-8.79 402.72,-14.79 402.72,-14.79 402.72,-30.75 402.72,-30.75 402.72,-36.75 396.72,-42.75 390.72,-42.75"/>
+<text xml:space="preserve" text-anchor="middle" x="343.92" y="-25.82" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">ONLINE</text>
+<text xml:space="preserve" text-anchor="middle" x="343.92" y="-12.32" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0f172a">lastSeen &lt;= 60 s</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>offline&#45;&gt;online</title>
+<path fill="none" stroke="#64748b" d="M161.46,-22.77C195.75,-22.77 240.46,-22.77 276.92,-22.77"/>
+<polygon fill="#64748b" stroke="#64748b" points="276.55,-25.04 283.05,-22.77 276.55,-20.49 276.55,-25.04"/>
+<text xml:space="preserve" text-anchor="middle" x="223.12" y="-25.47" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">authenticated poll</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>online&#45;&gt;offline</title>
+<path fill="none" stroke="#64748b" d="M284.58,-6.72C278.06,-5.41 271.47,-4.29 265.12,-3.52 228.06,1 218.15,1.26 181.12,-3.52 177.22,-4.02 173.24,-4.67 169.24,-5.42"/>
+<polygon fill="#64748b" stroke="#64748b" points="168.95,-3.16 163.03,-6.68 169.86,-7.62 168.95,-3.16"/>
+<text xml:space="preserve" text-anchor="middle" x="223.12" y="-6.22" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#334155">60 s without a poll</text>
+</g>
+</g>
+</svg></div>
+    <p class="note"><b>What it guarantees.</b> Offline is a refusal state, not a queue: issue, verify and unlock all return BOX_OFFLINE rather than acting later.</p>
+  </div>
+  <div class="foot"><span>Sources: <span class="mono">server/index.mjs · ONLINE_WINDOW_S</span></span><span class="mono">docs/fsm/device-online.dot</span></div>
+</section>
+</body>
+</html>

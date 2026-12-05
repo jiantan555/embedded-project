@@ -1,0 +1,19 @@
+digraph alarm {
+  graph [rankdir=LR, bgcolor="white", fontname="Helvetica", fontsize=10, nodesep=0.32, ranksep=0.55, pad=0.15];
+  node [shape=box, style="rounded,filled", fillcolor="#eef7f4", color="#2f7d6d", fontcolor="#0f172a", fontname="Helvetica", fontsize=11, penwidth=1.2, margin="0.15,0.09"];
+  edge [color="#64748b", fontname="Helvetica", fontsize=9, fontcolor="#334155", arrowsize=0.65, penwidth=1.0];
+  start [shape=circle, label="", width=0.16, style=filled, fillcolor="#0f172a", color="#0f172a"];
+
+  start -> disarmed;
+  disarmed [label="DISARMED\nlid open / unlock"];
+  arming [label="ARMING\nquiet timer"];
+  armed [label="ARMED\nbaseline pose"];
+  alarm [label="ALARM\nsiren + LEDs\nrelay NEVER", fillcolor="#fdecec", color="#c53030"];
+  disarmed -> arming [label="lid closed"];
+  arming -> armed [label="10 s quiet"];
+  arming -> disarmed [label="lid opens"];
+  armed -> disarmed [label="unlock\n(grace 30 s)"];
+  armed -> alarm [label="tilt >15 deg 1.5 s\nor 2 shocks >0.8 g / 600 ms\nor lid forced"];
+  alarm -> alarm [label="siren 60 s cap\nLED keeps flashing"];
+  alarm -> disarmed [label="V (silence)"];
+}

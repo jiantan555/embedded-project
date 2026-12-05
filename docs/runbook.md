@@ -108,6 +108,9 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
   MPU6050 → SDA 9 / SCL 10 (0x68), siren → GPIO12, PIN RGB 38/39/40,
   ไฟสถานะใบหน้า LED เดี่ยว 41
 - แผนผังการต่อทั้งหมด: `docs/sensor-wiring.html`
+- แผนผัง state machine ทั้งระบบ (firmware, PIN, alarm, queue, camera, online):
+  `docs/fsm-diagram.html` — แก้ที่ `docs/fsm/*.dot` แล้วรัน
+  `node scripts/build_fsm_diagrams.mjs`
 - testbench menu: `C` ฝา/แสง, `G` gyro, `T` ทดสอบไซเรน, `V` ปิดเสียง/ล้าง alarm
 - คาลิเบรต LDR ด้วย `C` (เปิด/ปิดฝาให้ครบ) แล้วตั้ง `BOARD_LDR_THRESHOLD`
   ให้อยู่กลางช่วง min/max; ถ้าค่าสองฝั่งชิดกันเกินไป ให้ใส่ 10k เป็น divider

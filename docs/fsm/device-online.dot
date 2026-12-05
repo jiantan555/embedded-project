@@ -1,0 +1,12 @@
+digraph online {
+  graph [rankdir=LR, bgcolor="white", fontname="Helvetica", fontsize=10, nodesep=0.32, ranksep=0.55, pad=0.15];
+  node [shape=box, style="rounded,filled", fillcolor="#eef7f4", color="#2f7d6d", fontcolor="#0f172a", fontname="Helvetica", fontsize=11, penwidth=1.2, margin="0.15,0.09"];
+  edge [color="#64748b", fontname="Helvetica", fontsize=9, fontcolor="#334155", arrowsize=0.65, penwidth=1.0];
+  start [shape=circle, label="", width=0.16, style=filled, fillcolor="#0f172a", color="#0f172a"];
+
+  start -> offline;
+  online [label="ONLINE\nlastSeen <= 60 s", fillcolor="#e7f6ee", color="#2f855a"];
+  offline [label="OFFLINE\nlastSeen > 60 s", fillcolor="#fdecec", color="#c53030"];
+  online -> offline [label="60 s without a poll"];
+  offline -> online [label="authenticated poll"];
+}

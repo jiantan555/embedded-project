@@ -1,0 +1,23 @@
+digraph pin {
+  graph [rankdir=LR, bgcolor="white", fontname="Helvetica", fontsize=10, nodesep=0.32, ranksep=0.55, pad=0.15];
+  node [shape=box, style="rounded,filled", fillcolor="#eef7f4", color="#2f7d6d", fontcolor="#0f172a", fontname="Helvetica", fontsize=11, penwidth=1.2, margin="0.15,0.09"];
+  edge [color="#64748b", fontname="Helvetica", fontsize=9, fontcolor="#334155", arrowsize=0.65, penwidth=1.0];
+  start [shape=circle, label="", width=0.16, style=filled, fillcolor="#0f172a", color="#0f172a"];
+
+  start -> empty;
+  empty [label="EMPTY\nno hash"];
+  active [label="ACTIVE\nhash + salt in NVS", fillcolor="#fef7e6", color="#b7791f"];
+  used [label="USED\nsingle use", fillcolor="#fdecec", color="#c53030"];
+  locked [label="LOCKED OUT\n5 min", fillcolor="#fdecec", color="#c53030"];
+  expired [label="EXPIRED\nclock only", fillcolor="#fdecec", color="#c53030"];
+  empty -> active [label="issue_pin\nTTL 1-1440 min"];
+  active -> active [label="re-issue\nnew salt"];
+  active -> used [label="verify ok"];
+  active -> locked [label="3 wrong"];
+  locked -> active [label="5 min / clear"];
+  active -> expired [label="t > expires"];
+  active -> empty [label="revoke"];
+  used -> empty [label="revoke"];
+  expired -> empty [label="revoke"];
+  locked -> empty [label="revoke"];
+}

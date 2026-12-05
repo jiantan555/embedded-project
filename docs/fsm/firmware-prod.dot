@@ -1,0 +1,29 @@
+digraph prod {
+  graph [rankdir=LR, bgcolor="white", fontname="Helvetica", fontsize=10, nodesep=0.32, ranksep=0.55, pad=0.15];
+  node [shape=box, style="rounded,filled", fillcolor="#eef7f4", color="#2f7d6d", fontcolor="#0f172a", fontname="Helvetica", fontsize=11, penwidth=1.2, margin="0.15,0.09"];
+  edge [color="#64748b", fontname="Helvetica", fontsize=9, fontcolor="#334155", arrowsize=0.65, penwidth=1.0];
+  start [shape=circle, label="", width=0.16, style=filled, fillcolor="#0f172a", color="#0f172a"];
+
+  start -> boot;
+  boot [label="BOOT\nrelay inactive first"];
+  sensors [label="SENSORS\nLDR + MPU6050\nalarm task starts"];
+  wifi [label="WIFI\nSTA, 3 resets"];
+  online [label="ONLINE LOOP\nlong-poll 20 s\n+ static web server"];
+  dispatch [label="DISPATCH\nissue_pin\nverify_pin / unlock"];
+  act [label="ACTUATE\nclamp 1000-8000 ms\nack real duration"];
+  tel [label="TELEMETRY\n60 s / door / tamper"];
+  offline [label="OFFLINE\nbackoff + radio reset\nprotocol.tick still runs"];
+  boot -> sensors [label="safe boot"];
+  sensors -> wifi;
+  wifi -> online [label="connected"];
+  wifi -> wifi [label="retry"];
+  online -> dispatch [label="command"];
+  dispatch -> act [label="unlock"];
+  dispatch -> online [label="ack"];
+  act -> online [label="window ends"];
+  online -> tel [label="timer / change"];
+  tel -> online;
+  online -> offline [label="beacon loss"];
+  offline -> online [label="link back"];
+  offline -> wifi [label="reset"];
+}
