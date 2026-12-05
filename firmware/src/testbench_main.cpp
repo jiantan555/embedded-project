@@ -50,7 +50,7 @@ enum Mode { MODE_MENU, MODE_KEYPAD, MODE_PIN_ENTRY, MODE_LIVE };
 byte rowPins[TB_KP_ROWS] = TB_KP_ROW_PINS;
 byte colPins[TB_KP_COLS] = TB_KP_COL_PINS;
 char keys[TB_KP_ROWS][TB_KP_COLS] = {
-    {'Q', 'W', '#', '*'},
+    {'Q', 'V', '#', '*'},
     {'1', '2', '3', 'U'},
     {'4', '5', '6', 'D'},
     {'7', '8', '9', 'S'},
@@ -1156,6 +1156,18 @@ void startPinEntry() {
   Serial.println("[pin] LEDs: PIN blue=typing green=ok red=fail; face on=ready, blink=no face");
   Serial.println("[pin] wait for the face LED to come on, then type");
   lcdShow("PIN: ", "N=OK S=cancel");
+  // Wake the camera: the relay passes this timestamp to the /camera page,
+  // which only starts its stream while a PIN entry is happening.
+  if (WiFi.status() != WL_CONNECTED) {
+    wifiConnect(8000);
+  }
+  {
+    StaticJsonDocument<96> doc;
+    doc["event"] = "pin_entry";
+    String body;
+    serializeJson(doc, body);
+    Serial.printf("[pin] camera wake -> %s\n", protocol.postTelemetry(body) ? "ok" : "not delivered");
+  }
 }
 
 void handleMenuKey(char key) {
@@ -1272,13 +1284,13 @@ void handleMenuKey(char key) {
 char readInput() {
   char key = keypad.getKey();
   if (key) {
-    beep(15);
+    beep(40);
     return key;
   }
   key = serialKey();
   if (key) {
     Serial.printf("[serial] %c\n", key);
-    beep(15);
+    beep(40);
   }
   return key;
 }
@@ -1311,12 +1323,12 @@ void tickKeypad() {
     } else {
       Serial.printf("[raw] '%c' (unexpected raw key)\n", key);
     }
-    beep(25);
+    beep(40);
     return;
   }
   Serial.printf("[keypad] '%c' (0x%02X)\n", key, static_cast<unsigned char>(key));
   lcdShow(String("Key: ") + key, "S = stop");
-  beep(25);
+  beep(40);
   if (key == 'S') {
     showMenu();
   }
@@ -1388,8 +1400,19 @@ void tickPinEntry() {
       return;
     }
     // Camera verdict first: a missing face must not burn a single-use PIN.
+    // The camera starts on the pin_entry event, so give it a few seconds to
+    // publish a fresh verdict before refusing.
     int age_s = -1;
-    if (!faceVerdictFresh(age_s)) {
+    bool face_ok = false;
+    const uint32_t face_wait = millis();
+    while (millis() - face_wait < 6000) {
+      if (faceVerdictFresh(age_s)) {
+        face_ok = true;
+        break;
+      }
+      delay(400);
+    }
+    if (!face_ok) {
       wipe(pin_entry);
       sensors.setPinState(PinLedState::Blank);
       sensors.setFaceState(FaceLedState::Stale);
@@ -1401,6 +1424,10 @@ void tickPinEntry() {
       return;
     }
     Serial.printf("[pin] camera verdict fresh (age=%d s)\n", age_s);
+    const PinStatus pre = pinStore.status();
+    Serial.printf("[pin] store active=%d used=%d expired=%d locked=%d digits=%u\n",
+                  pre.pin_active, pre.used, pre.expired, pre.locked_out,
+                  static_cast<unsigned>(pin_entry.length()));
     const PinStore::VerifyResult result = pinStore.verify(pin_entry);
     wipe(pin_entry);
     Serial.printf("\n[pin] verify -> ok=%d locked=%d left=%d\n", result.pin_ok,
@@ -1413,6 +1440,18 @@ void tickPinEntry() {
       // Bench-only end-to-end check: a verified PIN drives the lock exactly
       // like the production unlock path, with the sense trace attached.
       Serial.println("[pin] PIN OK -> unlocking");
+      {
+        // Tell the relay the physical lock is opening so the camera page can
+        // stop itself. This carries no PIN material.
+        StaticJsonDocument<160> doc;
+        doc["event"] = "unlock";
+        doc["pin_used"] = true;
+        doc["pin_active"] = false;
+        String body;
+        serializeJson(doc, body);
+        Serial.printf("[pin] unlock telemetry -> %s\n",
+                      protocol.postTelemetry(body) ? "ok" : "not delivered");
+      }
       testLockPulse();
     } else {
       sensors.setPinState(result.locked_out ? PinLedState::LockedOut : PinLedState::Fail);

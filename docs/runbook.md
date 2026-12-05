@@ -130,6 +130,9 @@ cloudflared tunnel --url http://localhost:8011
 หน้านี้เป็นเพียงตัวส่งผล "พบใบหน้า/ไม่พบใบหน้า" — ไม่มีแป้น PIN. ให้พิมพ์ PIN ที่แป้นของตู้
 แล้วบอร์ดจะถาม verdict จาก relay เองก่อนใช้ PIN
 
+กล้องจะเปิดเองเมื่อเริ่มกรอก PIN ที่แป้นของตู้ และปิดเองเมื่อบอร์ดปลดล็อกสำเร็จ
+(relay รับ `event: pin_entry` / `event: unlock` จากบอร์ดเป็น timestamp ให้หน้าเว็บ polling)
+
 ## 9. Checklist การสาธิต
 
 - [ ] Node API Hub ทำงานที่ port 8012

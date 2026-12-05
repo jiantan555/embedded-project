@@ -235,7 +235,8 @@ one PIN and one Telegram message.
 
 The courier flow runs on the box's own 5×4 keypad. The camera page only
 publishes the face verdict — it has no PIN field — and can be open on a laptop
-or phone:
+or phone. It turns the camera on when a PIN entry starts and stops the stream
+when the board reports the unlock:
 
 | Step | Where |
 |---|---|

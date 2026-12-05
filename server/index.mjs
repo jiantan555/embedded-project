@@ -47,8 +47,17 @@ const emptyState = () => ({
   acks: {},
 });
 let state = emptyState();
+// Monotonic event row id. It must never be derived from the array length: the
+// list is capped at 500, so a length-based id starts repeating and the SQLite
+// primary key rejects the save.
+let eventSeq = 0;
 let saveTimer;
 let cameraFrame = null;
+// Set when the board reports a successful local PIN verify (physical unlock).
+// The camera page uses it to stop the stream; it is a timestamp, no PIN data.
+let lastUnlockTs = 0;
+// Set when the board starts a PIN entry; the camera page turns the stream on.
+let lastPinEntryTs = 0;
 // Latest face verdict from the camera page. Short-lived by design: the board
 // only accepts a verdict that is fresh, so a stale "face present" cannot be
 // replayed later to open the box.
@@ -88,6 +97,7 @@ async function loadState() {
   const acks = Object.fromEntries(db.prepare("SELECT command_id, payload, acked_at FROM acks").all().map((row) => [row.command_id, { ...JSON.parse(row.payload), acked_at: row.acked_at }]));
   const runtime = stored ? JSON.parse(stored.value) : state;
   state = { ...emptyState(), ...runtime, telemetry: telemetry ? { ts: telemetry.ts, payload: JSON.parse(telemetry.payload) } : state.telemetry || null, events: events.map((item) => ({ ...item, detail: JSON.parse(item.detail) })), commands, acks };
+  eventSeq = state.events.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
   commandQueue = commands;
 }
 
@@ -149,7 +159,7 @@ async function rawBody(req, maxBytes = 768 * 1024) {
   return Buffer.concat(chunks);
 }
 function event(type, detail = {}) {
-  state.events.unshift({ id: state.events.length + 1, ts: now(), type, device_id: DEVICE_ID, detail });
+  state.events.unshift({ id: ++eventSeq, ts: now(), type, device_id: DEVICE_ID, detail });
   state.events = state.events.slice(0, 500);
   persistSoon();
 }
@@ -295,6 +305,11 @@ async function handle(req, res) {
     event(payload.face_present ? "face_present" : "no_face", { source: "mobile_mediapipe" });
     return json(res, 200, { success: true, face_present: payload.face_present });
   }
+  if (url.pathname === "/api/v1/camera/state" && req.method === "GET") {
+    // Timestamps only, so the camera page can turn itself on at PIN entry and
+    // off after the bolt moves. No PIN, no face data.
+    return json(res, 200, { pin_entry_at: lastPinEntryTs, unlocked_at: lastUnlockTs, server_time: now() });
+  }
   if (url.pathname === "/api/v1/camera/frame" && req.method === "POST") {
     const contentType = String(req.headers["content-type"] || "").split(";", 1)[0].toLowerCase();
     if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) return resultError(res, "UNSUPPORTED_IMAGE", 415);
@@ -334,6 +349,8 @@ async function handle(req, res) {
       const allowed = ["uptime_s", "rssi", "free_heap", "temperature_c", "door_open", "lock_engaged", "relay_active", "wifi_connected", "time_synced", "pin_active", "pin_used", "pin_expired", "locked_out", "firmware_version", "event"];
       if (!payload || Object.keys(payload).some((key) => !allowed.includes(key))) return json(res, 422, { detail: "telemetry contains an unsupported field" });
       state.telemetry = { ts: now(), payload }; state.lastSeen = now(); state.lastStatus = { ...(state.lastStatus || {}), ...payload }; persistSoon();
+      if (payload.event === "unlock") lastUnlockTs = now();
+      if (payload.event === "pin_entry") lastPinEntryTs = now();
       if (payload.event) event(`device_${payload.event}`, { source: "telemetry" });
       return json(res, 200, { ok: true, server_time: now() });
     }

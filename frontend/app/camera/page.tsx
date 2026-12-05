@@ -18,8 +18,13 @@ export default function CameraPage() {
       <section className="preview-card" aria-label="กล้องตรวจจับใบหน้า">
         <video id="preview" autoPlay playsInline muted />
         <canvas id="face-overlay" aria-hidden="true" />
-        <div id="face-state" className="face-state">กำลังเตรียมตัวตรวจจับใบหน้า…</div>
-        <div id="status" className="status" role="status" aria-live="polite">กำลังเริ่มกล้อง…</div>
+        <div id="face-state" className="face-state">กล้องปิด</div>
+        <div id="status" className="status" role="status" aria-live="polite">รอ PIN ที่แป้นของตู้</div>
+      </section>
+      <section id="gate" className="gate" aria-label="สถานะกล้อง">
+        <h1>กล้องยืนยันใบหน้า</h1>
+        <p className="gate-hint">กล้องจะเปิดเมื่อเริ่มกรอก PIN ที่แป้นของตู้<br />และปิดเองเมื่อปลดล็อกสำเร็จ</p>
+        <p id="gate-error" className="gate-error" role="alert"></p>
       </section>
     </main>
   );

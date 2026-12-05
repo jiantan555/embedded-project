@@ -43,9 +43,10 @@
 // Production still uses GPIO18; this is the bench-only relay pin.
 #define TB_RELAY_PIN 47
 
-// Active buzzer: drive HIGH for on. Change to 0 only if the module is
-// active-low; the test menu beeps on entry so the polarity is obvious.
-#define TB_BUZZER_PIN 21
+// Active buzzer: the only one on the bench is the alarm siren on GPIO12
+// (shared with BOARD_ALARM_PIN). Drive HIGH for on. Change to 0 only if the
+// module is active-low; the test menu beeps on entry so the polarity is obvious.
+#define TB_BUZZER_PIN 12
 #define TB_BUZZER_ACTIVE_HIGH 1
 
 // XG-07E lock feedback: the yellow/blue pair is a dry micro-switch that is

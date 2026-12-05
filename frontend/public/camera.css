@@ -11,3 +11,9 @@ video, #face-overlay { position: absolute; inset: 0; width: 100%; height: 100%; 
 .status.ok { color: #83f2c7; }
 .status.bad { color: #ff9b9b; }
 .status.warn { color: #ffd98a; }
+
+.gate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: #05080f; text-align: center; }
+.gate[hidden] { display: none; }
+.gate h1 { margin: 0; font-size: 24px; font-weight: 700; }
+.gate-hint { margin: 0; color: #9fb0c7; font-size: 15px; line-height: 1.6; }
+.gate-error { min-height: 22px; margin: 0; color: #83f2c7; font-size: 15px; }

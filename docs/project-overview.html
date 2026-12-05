@@ -736,7 +736,8 @@ compare : constant-time XOR fold</div>
     <div class="g2" style="margin-top:4mm">
       <div class="stack">
         <div class="vstep"><span class="num">1</span><span class="tx"><b>Phone opens /camera over HTTPS</b>
-          A cloudflared tunnel is required — browsers refuse camera access on plain LAN HTTP.</span></div>
+          A cloudflared tunnel is required — browsers refuse camera access on plain LAN HTTP. The
+          camera starts when a PIN entry begins and stops after the unlock.</span></div>
         <div class="vstep"><span class="num">2</span><span class="tx"><b>MediaPipe scans every frame</b>
           On each change the page posts <span class="mono">{ face_present }</span> and re-heartbeats every 3 s.</span></div>
         <div class="vstep"><span class="num">3</span><span class="tx"><b>Six digits go in on the box keypad</b>
@@ -796,8 +797,9 @@ compare : constant-time XOR fold</div>
   <div class="top"><span class="sec">Face presence</span><span class="no">10 / 17</span></div>
   <div class="body">
     <h2>The camera is a sensor, not a gatekeeper</h2>
-    <p class="lede">Detection runs entirely in the browser. The relay keeps a boolean with an
-      expiry stamp and one throwaway snapshot — enough for the owner, useless to an attacker later.</p>
+    <p class="lede">Detection runs entirely in the browser. The relay keeps a boolean with an expiry
+      stamp and one throwaway snapshot — and the stream runs only during a PIN entry, stopping as soon
+      as the board reports the lock open.</p>
 
     <div class="g3" style="margin-top:4mm">
       <div class="card violet">
@@ -948,8 +950,7 @@ compare : constant-time XOR fold</div>
   <div class="top"><span class="sec">Trust boundaries</span><span class="no">12 / 17</span></div>
   <div class="body">
     <h2>Four doors, four different keys</h2>
-    <p class="lede">Device routes, admin routes, the courier unlock route and the camera endpoints are
-      authenticated separately — and none of them trusts the others’ input.</p>
+    <p class="lede">Every route group has its own credential; none trusts another&rsquo;s input.</p>
 
     <div class="tbl" style="margin-top:4mm">
       <table>
@@ -957,24 +958,24 @@ compare : constant-time XOR fold</div>
         <tbody>
           <tr><td class="k">/api/v1/devices/{id}/*<br><span class="tiny muted">and /box/{id}/*</span></td>
               <td><span class="mono">X-Device-Token</span></td>
-              <td>Token compared with <span class="mono">timingSafeEqual</span>; wrong device id → 404, wrong token → 401. Every hit refreshes <span class="mono">lastSeen</span>.</td></tr>
+              <td>Timing-safe; wrong id 404, wrong token 401; refreshes <span class="mono">lastSeen</span>.</td></tr>
           <tr><td class="k">…/pin-notification</td>
               <td><span class="mono">X-Device-Token</span> + 6-digit PIN</td>
-              <td>Transient: validates <span class="mono">pin</span> and <span class="mono">ttl_min</span>, forwards one Telegram message, stores nothing. Body capped at 512 bytes.</td></tr>
+              <td>Validates <span class="mono">pin</span> + <span class="mono">ttl_min</span>, forwards one Telegram message, stores nothing. Body ≤ 512 B.</td></tr>
           <tr><td class="k">/api/v1/admin/*</td>
-              <td>HttpOnly session cookie<br>+ CSRF header, or bearer token</td>
-              <td>Login exchanges <span class="mono">ADMIN_TOKEN</span> for a 32-byte session and 24-byte CSRF secret, 12 h max-age. Non-GET requires <span class="mono">X-CSRF-Token</span>.</td></tr>
+              <td>HttpOnly session cookie<br>+ CSRF header, or bearer</td>
+              <td><span class="mono">ADMIN_TOKEN</span> → 32-byte session + 24-byte CSRF, 12 h. Non-GET needs <span class="mono">X-CSRF-Token</span>.</td></tr>
           <tr><td class="k">/api/v1/unlock-request</td>
               <td>PIN + fresh face verdict</td>
-              <td>Legacy phone path (static terminal). The board keypad does not use it — it asks only for the face verdict and verifies the PIN locally.</td></tr>
-          <tr><td class="k">/api/v1/face-result<br>/camera/frame</td>
+              <td>Legacy phone path; the keypad verifies locally.</td></tr>
+          <tr><td class="k">/api/v1/face-result<br>/camera/frame · /camera/state</td>
               <td>Open by design</td>
-              <td>Accepts only a boolean or a validated image MIME, bounded body; a verdict expires in 10 s and an image in 15 s.</td></tr>
+              <td>Boolean/MIME only, bounded; verdict 10 s, image 15 s; state = timestamps only.</td></tr>
         </tbody>
       </table>
     </div>
 
-    <div class="g2" style="margin-top:5mm">
+    <div class="g2" style="margin-top:3mm">
       <div class="stack">
         <div class="card">
           <h3>Input discipline</h3>
