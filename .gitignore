@@ -28,3 +28,11 @@ frontend/.next/
 frontend/out/
 frontend/.env.local
 frontend/tsconfig.tsbuildinfo
+
+# Python
+__pycache__/
+*.pyc
+
+# LibreOffice lock files
+.~lock.*#
+docs/.~lock.*
