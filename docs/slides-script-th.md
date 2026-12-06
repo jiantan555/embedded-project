@@ -346,7 +346,7 @@ State Machine ของหน้ากล้องออกแบบให้ท
 ## A7. Wi-Fi ที่ที่ทำงานใหม่: EXT หลุดซ้ำๆ และ IP เปลี่ยน
 
 - **อาการ:** `SPJFMJ_2.4G_EXT` deauth ซ้ำๆ, ต่อไม่เสถียร; ย้ายที่แล้ว IP โน้ตบุ๊กเปลี่ยนจาก 192.168.0.139 เป็น 192.168.1.125; บอร์ดยังจำ SSID/IP เก่า
-- **วิธีแก้:** เปลี่ยนไปใช้ `SPJFMJ_2.4G` (ตัวหลัก), เพิ่มเมนู `W` ให้ตั้ง SSID/password/relay URL ลง NVS โดยไม่ต้องแฟลชใหม่, เมนู `Z` ล้างค่า�ลับไปใช้ `secrets.h`; จำกัด 2.4 GHz เท่านั้น
+- **วิธีแก้:** เปลี่ยนไปใช้ `SPJFMJ_2.4G` (ตัวหลัก), เพิ่มเมนู `W` ให้ตั้ง SSID/password/relay URL ลง NVS โดยไม่ต้องแฟลชใหม่, เมนู `Z` ล้างค่ากลับไปใช้ `secrets.h`; จำกัด 2.4 GHz เท่านั้น
 - **หลักฐาน:** `testNetConfig()`, `loadNetConfig()`, `docs/runbook.md`
 - **บทเรียน:** อย่า hardcode เครือข่ายของสถานที่หนึ่งลงใน firmware ที่ต้องย้ายที่
 
@@ -363,13 +363,13 @@ State Machine ของหน้ากล้องออกแบบให้ท
 - **อาการ:** ต่อแล้ว LED ติด/กะพริบ แต่ `lsusb` ไม่เห็นอุปกรณ์ใหม่ และ udev ไม่มี event; คิดว่าเป็นปัญหา driver
 - **การวินิจฉัย:** เปิด udev monitor แล้วเสียบใหม่ ได้ **0 event** → ไม่ใช่ driver และไม่ใช่ permission; เป็นสายที่ไม่มีสายข้อมูล D+/D−
 - **ทางแก้:** เปลี่ยนเป็นสาย micro-USB ที่รับส่งข้อมูลได้ → ขึ้น `10c4:ea60` (CP2102) และ `/dev/ttyUSB0`
-- **เกร็ดที่เล่าได้:** ตอน USB ยังไม่ขึ้น เราใช้ SoftAP `ESP_A94DCD` (OUI `40:91:51` = Espressif) ยืนยันว่าเป็นบอร์ด ESP32  famille เดียวกัน
+- **เกร็ดที่เล่าได้:** ตอน USB ยังไม่ขึ้น เราใช้ SoftAP `ESP_A94DCD` (OUI `40:91:51` = Espressif) ยืนยันว่าเป็นบอร์ด ESP32 ตระกูลเดียวกัน
 - **หลักฐาน:** `lsusb`, `/dev/serial/by-id/`, esptool `chip_id`
 
 ## A10. แฟลชบอร์ด node ไม่ได้: Wrong boot mode / Invalid head of packet
 
 - **อาการที่ 1:** `Wrong boot mode detected (0x13)` → บอร์ดบูตปกติ ไม่เข้า download mode
-- **อาการที่ 2:** หลังกด BOOT ถูกแล้ว กลับได้ `Invalid head of packet (0x0A)` → สาย data ไปแตะ UART0 และรบกวน линииแฟลช
+- **อาการที่ 2:** หลังกด BOOT ถูกแล้ว กลับได้ `Invalid head of packet (0x0A)` → สาย data ไปแตะ UART0 และรบกวนการแฟลช
 - **วิธีแก้:** ถอดสาย data 2 เส้นออกก่อน (เหลือ GND), กด **BOOT (IO0)** ค้าง, กด **EN** หนึ่งครั้ง, สั่ง upload แล้วปล่อย BOOT เมื่อขึ้น `Chip is ESP32...`; เสร็จแล้วต่อสายกลับ
 - **หลักฐาน:** `docs/runbook.md` หัวข้อ "แฟลชบอร์ด node"
 
@@ -388,7 +388,7 @@ State Machine ของหน้ากล้องออกแบบให้ท
 ## A12. Node หายแล้วระบบต้องไม่ล้ม (fallback)
 
 - **ข้อกำหนด:** บอร์ดที่สองเป็นอุปกรณ์เสริม; ถ้าไม่เสียบหรือสายหลุด กล่องต้องทำงานต่อ
-- **วิธีแก้:** `NodeLink::poll()` เป็น non-blocking, timeout 10 s, ไม่แตะ PIN/relay/Wi-Fi; gateway บูตเหมือนเดิมเมื่อไม่มี node; เมนู `X` รายงาน `OFFLINE`; telemetry แนบค่�� node เฉพาะเมื่อ online
+- **วิธีแก้:** `NodeLink::poll()` เป็น non-blocking, timeout 10 s, ไม่แตะ PIN/relay/Wi-Fi; gateway บูตเหมือนเดิมเมื่อไม่มี node; เมนู `X` รายงาน `OFFLINE`; telemetry แนบค่า node เฉพาะเมื่อ online
 - **หลักฐาน:** `firmware/src/node_link.cpp`, ทดสอบถอดสายแล้ว gateway ยังรับคำสั่ง/รายงานผลได้
 
 ## A13. CRC / ACK / Dedupe บน UART
