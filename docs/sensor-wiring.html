@@ -459,7 +459,7 @@
       <tr><td>DHT11 (temperature + humidity)</td><td><code>G4</code> DATA</td><td><code>3V3</code></td><td>10k pull-up DATA→3V3 if the sensor is bare</td></tr>
       <tr><td>HC-SR501 PIR (optional)</td><td><code>G27</code> OUT</td><td><code>VIN/5V</code></td><td>current module damaged; motion not claimed</td></tr>
     </table>
-    <p class="cap">Bench readings: DHT11 26.2 °C / 43.0 % RH, gateway logs the same values, ACK every frame. The PIR module was reverse-powered during bring-up and is now shorted; do not reconnect it to 5 V.</p>
+    <p class="cap">Bench readings: DHT11 26.2 °C / 42.0 % RH, gateway logs the same values, ACK every frame. On 7 Dec the live path was gateway <span class="mono">192.168.1.112</span> → relay <span class="mono">192.168.1.125:8012</span> with <span class="mono">cloud_ok: true</span>. The PIR module was reverse-powered during bring-up and is now shorted; do not reconnect it to 5 V.</p>
   </div>
 
   <div class="card">

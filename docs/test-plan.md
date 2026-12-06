@@ -86,9 +86,10 @@ the CSV.
 | 2026-12-06 | Bench change: second board fitted for the UART link | gateway + node link verified | this file, §6 |
 | 2026-12-06 | Gateway firmware with optional node link + runtime Wi-Fi override | uploaded to ESP32-S3; boot and `X` fallback verified with no node; menu `W` tested with unchanged values | serial transcript, `firmware/src/node_link.cpp` |
 | 2026-12-06 | Node link-test sender (classic ESP32, UART2 G17/G16 → gateway GPIO13/14) | 8/8 frames over 14 s, seq 9–16 continuous, ACK every frame, 0 retries, 0 gaps; values synthetic | gateway + node serial, `firmware/src/node_main.cpp` |
-| 2026-12-06 | DHT11 on node GPIO4, real temperature/humidity over the same UART frame | **26.2 °C / 43.0 % RH**; gateway logged the same values, ACK every frame, 0 retries/gaps | node + gateway serial, `firmware/src/node_main.cpp` |
+| 2026-12-06 | DHT11 on node GPIO4, real temperature/humidity over the same UART frame | **26.2 °C / 42.0 % RH**; gateway logged the same values, ACK every frame, 0 retries/gaps | node + gateway serial, `firmware/src/node_main.cpp` |
+| 2026-12-07 | Live end-to-end: node DHT11 → gateway Wi-Fi → relay → ThingSpeak | gateway `192.168.1.112` → relay `192.168.1.125:8012`; `temperature_c=26.2`, `node_humidity=42.0`, `node_seq`, `node_delivery_pct=100`; `/healthz` `cloud_ok: true` | relay admin telemetry, `GET /healthz` |
 
-## 6. Bench change 2026-12-06 — node installation
+## 6. Bench change 2026-12-06/07 — node installation
 
 The bench layout is being changed to fit the second board and wire the UART
 link (M3), which ends the soak run above. Both halves are now verified:
@@ -97,11 +98,19 @@ the gateway (`node_link.cpp`, menu `X`) was flashed first with no node attached
 classic ESP32 node was flashed and wired on UART2 (G17/G16 → gateway GPIO13/14).
 The first 14 s run with a link-test sender delivered 8/8 frames, ACK each, zero
 retries. The node now carries a **real DHT11 on GPIO4**: it sent 26.2 °C /
-43.0 % RH, the gateway logged the same values, and every frame was ACKed. The
+42.0 % RH, the gateway logged the same values, and every frame was ACKed. The
 transport and the node half of E4 are therefore demonstrated with real data.
 The PIR (HC-SR501) was damaged during bring-up and is **not claimed**; the fifth
 sensor type is the gateway's lock-state sensor, so M1 is met as five measured
 types (temperature, humidity, light, acceleration, lock state).
+
+On 7 December the gateway was moved to `SPJFMJ_2.4G` (`192.168.1.112`) and the
+relay URL to `http://192.168.1.125:8012`. The relay was restarted to load the
+node-field allowlist, and the old fake board was stopped so the real gateway was
+the only device. The live heartbeat carried `temperature_c=26.2`,
+`node_humidity=42.0`, `node_seq` and `node_delivery_pct=100`; `/healthz` reported
+`cloud_ok: true`. ThingSpeak field 1 carries the node temperature; humidity is
+on the relay/dashboard.
 
 Contingency wording is no longer needed for the link or the node sensors; the
 only sensor gap is motion (PIR), which is explicitly not claimed. Do **not**

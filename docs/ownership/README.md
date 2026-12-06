@@ -95,17 +95,20 @@ before the other person commits.
   node) and **light + acceleration + lock state** (gateway). Do not add motion
   to that list.
 - Node→gateway transport is demonstrated with real DHT11 frames (26.2 °C /
-  43.0 % RH, ACK each, 0 gaps on 6 Dec), and E4's node ack/retry is
+  42.0 % RH, ACK each, 0 gaps on 6 Dec), and E4's node ack/retry is
   implemented.
 
-## Bench change 6 Dec 2026
+## Bench change 6–7 Dec 2026
 
 The bench was rearranged to fit the second board and wire the UART link, which
 ended the soak at 23.8 h. The link was verified first with a link-test sender
 (UART2 G17/G16 → gateway GPIO13/14, 8/8 frames, ACK each), then with the real
-DHT11 on GPIO4 (26.2 °C / 43.0 % RH, ACK each). Re-check the lock wiring (relay
-IN on GPIO47, common ground, lock sense on GPIO11) and the clamp/lock-sense
-checks before the demo.
+DHT11 on GPIO4 (26.2 °C / 42.0 % RH, ACK each). On 7 Dec the gateway was put on
+`SPJFMJ_2.4G` (`192.168.1.112`) and pointed at the relay
+`http://192.168.1.125:8012`; the live heartbeat carried the node fields and
+`/healthz` returned `cloud_ok: true`. Re-check the lock wiring (relay IN on
+GPIO47, common ground, lock sense on GPIO11) and the clamp/lock-sense checks
+before the demo.
 
 Wiring pitfall found on the bench: on the gateway, every pin labelled
 `TX`/`RX`/`TXD`/`RXD` is UART0 (GPIO43/44) and must not be used; the link is on

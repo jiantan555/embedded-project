@@ -31,10 +31,11 @@ the courier and not a passer-by, and (3) receive evidence when the box is
 opened, forced or moved. The courier needs a flow that takes seconds and works
 on a phone.
 
-The problem was scoped to a box with a solenoid lock, one ESP32-S3, a phone
-camera and a small relay service running on a laptop. [Replace with the real
-problem owner: a dorm mailroom, a family member, or a site visit; the marking
-guide rewards a real user and evidence.]
+The problem was scoped to a box with a solenoid lock, one ESP32-S3 gateway, a
+second ESP32 sensor node, a phone camera and a small relay service running on a
+laptop. The target user is a household or a small dorm floor where the owner
+cannot meet every courier; the demo uses the bench as the site visit and
+measures the same flow end to end.
 
 ## 2. Related work
 
@@ -104,6 +105,14 @@ The relay mirrors the latest telemetry to ThingSpeak (raw data, 15 s minimum
 interval) and exposes `/healthz` with the cloud result. The PIN is never part of
 a telemetry payload: the device route rejects unknown fields before the mirror
 is called.
+
+On 7 December 2026 the gateway was moved to the working 2.4 GHz network
+(`SPJFMJ_2.4G`, address `192.168.1.112`) and the relay URL was set to
+`http://192.168.1.125:8012`. A live heartbeat then carried the real node fields:
+`temperature_c = 26.2`, `node_humidity = 42`, `node_seq`, `node_online = true`
+and `node_delivery_pct = 100`; `/healthz` returned `cloud_ok: true`. ThingSpeak
+field 1 carries the node temperature; the humidity is visible on the relay and
+the dashboard. No PIN or image material is in that path.
 
 ### 3.4 Dashboard and camera
 
@@ -189,7 +198,8 @@ Quantitative results:
 | Telemetry freshness | soak `telemetry_age_s` | ~10 s typical; 12 357 s max, measured across a sleep gap |
 | Face gate (functional) | `/camera` fresh, absent and stale cases | fresh → unlock allowed; none/stale → refused, PIN not consumed. No precision/recall claim |
 | Lock stroke | bench sweep, 6 pulses | opens ~900 ms after energise, re-latches ~1.35 s after release |
-| Node UART link + DHT11 (bench) | DHT11 on GPIO4 → gateway, one frame every 2 s | **26.2 °C / 43.0 % RH**, ACK on every frame, 0 retries, 0 gaps over the bench run; PIR damaged and not claimed |
+| Node UART link + DHT11 (bench) | DHT11 on GPIO4 → gateway, one frame every 2 s | **26.2 °C / 42.0 % RH**, ACK on every frame, 0 retries, 0 gaps over the bench run; PIR damaged and not claimed |
+| Live end-to-end (7 Dec) | node DHT11 → gateway Wi-Fi → relay → ThingSpeak | **26.2 °C / 42 % RH**, `node_online`, `node_seq`, `node_delivery_pct = 100`; gateway `192.168.1.112` → relay `192.168.1.125:8012`; `/healthz` `cloud_ok: true` |
 
 The control-path number is a lower bound: it includes the relay queue, the
 poll, the fake board's handling and the ack, but not the ESP32 radio or the
@@ -218,17 +228,25 @@ relay keeps no image bytes. The next step is to replace the PIR when a spare is
 available, run the same metrics on hardware, and move the laptop relay to a
 small always-on gateway.
 
-### 6.1 Bench change and contingency (6 December 2026)
+### 6.1 Bench change and contingency (6–7 December 2026)
 
 The bench was rearranged on 6 December to fit the second board and wire the
 UART link, which ended the soak run at 23.8 h. The link was verified first with
 a link-test sender (8/8 frames, ACK each, 0 retries) and then with the real
-DHT11: the node sent 26.2 °C / 43.0 % RH frames, the gateway logged the same
+DHT11: the node sent 26.2 °C / 42.0 % RH frames, the gateway logged the same
 values, and every frame was acknowledged. The transport and the node half of E4
 are therefore demonstrated with real data. The PIR was damaged during bring-up
 and is not claimed; the fifth sensor type is the gateway's lock-state sensor.
 After the swap the lock wiring and the clamp/lock-sense checks are repeated,
 because the physical arrangement changed as well as the code.
+
+On 7 December the gateway was moved to the working network (`SPJFMJ_2.4G`,
+`192.168.1.112`) and the relay URL was set to `http://192.168.1.125:8012`. The
+relay process was restarted so the node-field allowlist was loaded, and the old
+fake board was stopped so the real gateway was the only device. A live heartbeat
+then contained the real node values and `/healthz` reported `cloud_ok: true`;
+the full node → gateway → relay → ThingSpeak path is now the one used for the
+demo.
 
 ## 7. Roles, contributions and AI declaration
 
