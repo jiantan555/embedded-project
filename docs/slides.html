@@ -127,7 +127,7 @@
     </div>
     <div class="card" style="margin-top:14px">
       <h3>Scope of this build</h3>
-      <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The second board arrived on 6 Dec; its UART link to the gateway is verified with test frames, and real sensors are being fitted. The gateway and cloud paths are complete and measured.</p>
+      <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The second board now carries a real DHT11 (temperature + humidity) and its UART link to the gateway is verified with real frames; the PIR module was damaged and is not claimed. The gateway and cloud paths are complete and measured.</p>
     </div>
     <p class="takeaway"><b>Takeaway:</b> four guarantees, each with a fail-closed rule.</p>
     <span class="num">3 / 22</span>
@@ -403,9 +403,9 @@ POST /api/v1/devices/{id}/telemetry
     <table>
       <thead><tr><th style="width:7%">#</th><th style="width:40%">Requirement</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="warn">2 types on the gateway; node sensors being fitted (link already verified)</span></td></tr>
+        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="ok">5 types: temp + humidity (node), light + acceleration + lock state (gateway)</span></td></tr>
         <tr><td>M2</td><td>≥1 actuator controlled by the system</td><td><span class="ok">Solenoid lock via relay GPIO47</span></td></tr>
-        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="ok">Node→gateway UART verified 6 Dec: 8/8 frames, ACK each, 0 gaps</span></td></tr>
+        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="ok">Real DHT11 frames 26.2 °C / 43.0 % RH, ACK each, 0 gaps</span></td></tr>
         <tr><td>M4</td><td>AI output controls an actuator / decision (closed loop)</td><td><span class="ok">Face verdict gates the PIN and the unlock</span></td></tr>
         <tr><td>M5</td><td>Raw data to cloud storage + dashboard</td><td><span class="ok">Live ThingSpeak channel; raw telemetry, no PIN</span></td></tr>
         <tr><td>M6</td><td>Notification system</td><td><span class="ok">Telegram: PIN, unlock, failures, tamper</span></td></tr>
@@ -413,8 +413,8 @@ POST /api/v1/devices/{id}/telemetry
         <tr><td>M8</td><td>Public repo, commits from every member</td><td><span class="ok">Public</span> · <span class="warn">4 members; ownership commits landing</span></td></tr>
       </tbody>
     </table>
-    <p class="tiny" style="margin-top:8px">ThingSpeak is live. The node→gateway link is verified with a link-test sender (synthetic values); the open item is now the two real node sensors, so M1 stays pending while M3 is demonstrated.</p>
-    <p class="takeaway"><b>Takeaway:</b> the transport works; the remaining item is sensors, not redesign.</p>
+    <p class="tiny" style="margin-top:8px">ThingSpeak is live. The node→gateway link now carries real DHT11 data (26.2 °C / 43.0 % RH); M1 uses five types including the gateway’s lock-state sensor. The PIR was damaged during bring-up and is not claimed.</p>
+    <p class="takeaway"><b>Takeaway:</b> the transport and the node sensors work; the open item is a replacement PIR, not a redesign.</p>
     <span class="num">16 / 22</span>
   </section>
 
@@ -537,13 +537,13 @@ POST /api/v1/devices/{id}/telemetry
     <div class="g2">
       <div class="card amber"><h3>Limits</h3><ul class="list small">
         <li>One box; the relay is single-device by design.</li>
-        <li>Node UART link verified; the two real node sensors are not fitted yet (M1 pending).</li>
+        <li>PIR module damaged; motion is not claimed. The fifth type is the gateway's lock-state sensor.</li>
         <li>Face model on the phone, not the MCU (E7 not claimed).</li>
         <li>Relay runs on a laptop; no OTA, no low-power mode.</li>
         <li>Soak is 23.8 h with laptop-sleep gaps, not a clean 24 h.</li>
       </ul></div>
       <div class="card teal"><h3>Next</h3><ul class="list small">
-        <li>Fit the DHT + PIR, replace synthetic values, rerun the metrics on hardware.</li>
+        <li>Replace the damaged PIR when a spare is available; rerun the metrics on hardware.</li>
         <li>Repeat the latency and soak numbers with the real board.</li>
         <li>Move the relay to a small always-on gateway.</li>
         <li>If time: OTA and a low-power node (E6/E3).</li>

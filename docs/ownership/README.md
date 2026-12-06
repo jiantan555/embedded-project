@@ -88,20 +88,24 @@ before the other person commits.
 - OTA or low-power (E3/E6).
 - A gap-free 24 h run. The soak measured 23.8 h with four laptop-sleep gaps
   (18.4 h); present it as an interrupted run with 652 samples.
-- Five sensor types. M1 is still pending: two gateway types (LDR + MPU6050) are
-  real, the node link is verified but its two sensors are not fitted; the
-  link-test values are synthetic.
-- Node→gateway transport is now demonstrated (8/8 frames, ACK each, 0 gaps on
-  6 Dec), and E4's node ack/retry is implemented. Do not claim node **sensor
-  readings** until the DHT/PIR are fitted.
+- Motion from the PIR. The HC-SR501 was damaged by reverse power; motion is
+  not claimed. The fifth sensor type is the gateway's lock-state sensor, not
+  motion.
+- Five sensor types are claimed as **temperature + humidity** (DHT11 on the
+  node) and **light + acceleration + lock state** (gateway). Do not add motion
+  to that list.
+- Node→gateway transport is demonstrated with real DHT11 frames (26.2 °C /
+  43.0 % RH, ACK each, 0 gaps on 6 Dec), and E4's node ack/retry is
+  implemented.
 
 ## Bench change 6 Dec 2026
 
 The bench was rearranged to fit the second board and wire the UART link, which
-ended the soak at 23.8 h. The link was then verified with the link-test sender
-(UART2 G17/G16 → gateway GPIO13/14, 8/8 frames, ACK each). Re-check the lock
-wiring (relay IN on GPIO47, common ground, lock sense on GPIO11) and the
-clamp/lock-sense checks before the demo.
+ended the soak at 23.8 h. The link was verified first with a link-test sender
+(UART2 G17/G16 → gateway GPIO13/14, 8/8 frames, ACK each), then with the real
+DHT11 on GPIO4 (26.2 °C / 43.0 % RH, ACK each). Re-check the lock wiring (relay
+IN on GPIO47, common ground, lock sense on GPIO11) and the clamp/lock-sense
+checks before the demo.
 
 Wiring pitfall found on the bench: on the gateway, every pin labelled
 `TX`/`RX`/`TXD`/`RXD` is UART0 (GPIO43/44) and must not be used; the link is on

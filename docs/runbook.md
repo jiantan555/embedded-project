@@ -150,14 +150,20 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
 ### Sensor node (บอร์ดที่สอง) — UART2 ↔ UART1
 
 บอร์ด node เป็นอุปกรณ์เสริม: gateway ต้องบูตและเดโมได้เหมือนเดิมเมื่อไม่มี node
-สถานะ 6 ธ.ค. 2026: **ลิงก์ผ่านการทดสอบแล้ว** ด้วย link-test sender
-(8/8 เฟรม, ACK ทุกเฟรม, seq ต่อเนื่อง, 0 retry) แต่ยังไม่มีเซนเซอร์จริงบน node
+สถานะ 6 ธ.ค. 2026: **ลิงก์ผ่านการทดสอบแล้ว** ด้วย link-test sender (8/8 เฟรม,
+ACK ทุกเฟรม, seq ต่อเนื่อง, 0 retry) และตอนนี้มี **DHT11 จริงบน GPIO4** ส่ง
+26.2 °C / 43.0 % RH ถึง gateway ได้ทุกเฟรม โมดูล PIR (HC-SR501) เสียจากไฟย้อนขั้ว
+จึงไม่ติดตั้งและไม่เคลมค่าการเคลื่อนไหว
 
 ```text
 node G17 (UART2 TX) -> gateway GPIO13 (RX1)   J1 pin 19
 node G16 (UART2 RX) <- gateway GPIO14 (TX1)   J1 pin 20
 node GND            -- gateway GND            (GND เท่านั้น)
 115200 8N1
+
+DHT11: VCC -> 3V3, GND -> GND, DATA -> GPIO4
+       (ถ้าเป็นเซนเซอร์เปล่า 4 ขา ต้องมี 10k pull-up จาก DATA ไป 3V3)
+PIR (optional): VCC -> VIN/5V, GND -> GND, OUT -> GPIO27
 ```
 
 **กับดักที่เจอจริงบนเบนช์:** ขา `TX`/`RX`/`TXD`/`RXD` ทั้งหมดบน gateway คือ UART0
@@ -175,7 +181,7 @@ delivery, seq หาย = นับเป็น gap
   `node_motion`, `node_seq`, `node_delivery_pct` (relay allowlist รองรับแล้ว)
 - สายไฟและตาราง pin: `docs/sensor-wiring.html` §4
 
-#### แฟลชบอร์ด node (link-test image)
+#### แฟลชบอร์ด node
 
 ```bash
 pio run -d firmware -e node -t upload

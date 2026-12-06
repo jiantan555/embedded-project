@@ -454,6 +454,12 @@
     </table>
     <p class="cap"><b>Do not use any pin labelled <code>TX</code>/<code>RX</code>/<code>TXD</code>/<code>RXD</code> on the gateway</b>: those are UART0 (GPIO43/44, the USB console). The link is on numeric pins <b>13</b> and <b>14</b>. On this 30-pin node the UART2 pins are printed <b>G17/G16</b>; its <code>TXD</code>/<code>RXD</code> are UART0 too.</p>
     <p class="cap">115200 8N1. Frame <code>N,&lt;seq&gt;,&lt;temp&gt;,&lt;hum&gt;,&lt;motion&gt;,&lt;crc8&gt;</code>; ACK <code>A,&lt;seq&gt;,&lt;crc8&gt;</code>. Menu <code>X</code> listens for 10 s; with nothing wired it prints <code>OFFLINE</code> and the gateway keeps working. <code>T</code> sends a test frame (jumper TX→RX to loop it).</p>
+    <table>
+      <tr><th>Node sensor</th><th>Node pin</th><th>Power</th><th>Note</th></tr>
+      <tr><td>DHT11 (temperature + humidity)</td><td><code>G4</code> DATA</td><td><code>3V3</code></td><td>10k pull-up DATA→3V3 if the sensor is bare</td></tr>
+      <tr><td>HC-SR501 PIR (optional)</td><td><code>G27</code> OUT</td><td><code>VIN/5V</code></td><td>current module damaged; motion not claimed</td></tr>
+    </table>
+    <p class="cap">Bench readings: DHT11 26.2 °C / 43.0 % RH, gateway logs the same values, ACK every frame. The PIR module was reverse-powered during bring-up and is now shorted; do not reconnect it to 5 V.</p>
   </div>
 
   <div class="card">

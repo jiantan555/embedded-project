@@ -61,12 +61,15 @@ for mobile inference [1].
 ![Figure 1 — System architecture: sensor node → gateway → relay → dashboard, with the phone camera posting a face verdict to the relay.](architecture.png)
 
 The sensor node is the second board. It is the part that makes the topology a
-real node→gateway→cloud system: two sensor types on the node, two or more on
-the gateway. The node board arrived on 6 December 2026. Its UART link is now
-verified end to end with a link-test sender (synthetic frame values, ACK on
-every frame); **real sensor readings are the remaining step**, so the node's
-sensor contribution is still reported as pending. The gateway and cloud paths
-are complete and measured.
+real node→gateway→cloud system: two sensor types on the node, three on the
+gateway. The node carries a DHT11 on GPIO4, so temperature and humidity are
+real measurements; the gateway carries the LDR (light), the MPU6050
+(acceleration) and the lock-state sensor. Together that is five sensor types —
+temperature, humidity, light, acceleration and lock state — with two on the
+node and three on the gateway. The UART link is verified end to end with an ACK
+on every frame. The HC-SR501 PIR was damaged during bring-up (reverse power)
+and is **not claimed**; motion is optional and no motion value is presented as a
+measurement. The gateway and cloud paths are complete and measured.
 
 ### 3.2 Gateway
 
@@ -186,7 +189,7 @@ Quantitative results:
 | Telemetry freshness | soak `telemetry_age_s` | ~10 s typical; 12 357 s max, measured across a sleep gap |
 | Face gate (functional) | `/camera` fresh, absent and stale cases | fresh → unlock allowed; none/stale → refused, PIN not consumed. No precision/recall claim |
 | Lock stroke | bench sweep, 6 pulses | opens ~900 ms after energise, re-latches ~1.35 s after release |
-| Node UART link (bench) | link-test sender → gateway, one frame every 2 s | **8/8 frames over 14 s, seq 9–16 continuous, ACK every frame, 0 retries, 0 gaps**; values are synthetic, not sensor measurements |
+| Node UART link + DHT11 (bench) | DHT11 on GPIO4 → gateway, one frame every 2 s | **26.2 °C / 43.0 % RH**, ACK on every frame, 0 retries, 0 gaps over the bench run; PIR damaged and not claimed |
 
 The control-path number is a lower bound: it includes the relay queue, the
 poll, the fake board's handling and the ack, but not the ESP32 radio or the
@@ -205,26 +208,27 @@ lock, it adds the one-time PIN, the face gate and the delivery-specific audit
 trail. The strongest design choice is the authority split: compromising the
 relay does not reveal a usable PIN, and a stale face verdict cannot be replayed.
 The weakest points are the single relay process (a laptop is a demo server, not
-a service), the absence of real node sensor readings at measurement time (the
-UART link itself is verified), and the fact that the face model runs on the
+a service), the damaged PIR (so motion is not claimed and the fifth sensor type
+is the gateway's lock-state sensor), and the fact that the face model runs on the
 phone rather than on the MCU, so on-device AI (E7) is not claimed.
 
 Privacy was treated as a constraint: camera frames stay in the browser, only a
 boolean verdict is posted, the PIN is never stored outside the board, and the
-relay keeps no image bytes. The next step is to fit the two node sensors and
-replace their synthetic values with real readings, run the same metrics on
-hardware, and move the laptop relay to a small always-on gateway.
+relay keeps no image bytes. The next step is to replace the PIR when a spare is
+available, run the same metrics on hardware, and move the laptop relay to a
+small always-on gateway.
 
 ### 6.1 Bench change and contingency (6 December 2026)
 
 The bench was rearranged on 6 December to fit the second board and wire the
-UART link, which ended the soak run at 23.8 h. The link was then verified with
-a link-test sender: 8/8 frames, continuous sequence numbers, an ACK for every
-frame and zero retries over the 14 s bench run, so the node→gateway transport
-and the node half of E4 are demonstrated. The synthetic values are explicitly
-not claimed as sensor measurements; M1 still waits for the two real node
-sensors. After the swap the lock wiring and the clamp/lock-sense checks are
-repeated, because the physical arrangement changed as well as the code.
+UART link, which ended the soak run at 23.8 h. The link was verified first with
+a link-test sender (8/8 frames, ACK each, 0 retries) and then with the real
+DHT11: the node sent 26.2 °C / 43.0 % RH frames, the gateway logged the same
+values, and every frame was acknowledged. The transport and the node half of E4
+are therefore demonstrated with real data. The PIR was damaged during bring-up
+and is not claimed; the fifth sensor type is the gateway's lock-state sensor.
+After the swap the lock wiring and the clamp/lock-sense checks are repeated,
+because the physical arrangement changed as well as the code.
 
 ## 7. Roles, contributions and AI declaration
 

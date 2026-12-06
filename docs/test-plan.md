@@ -86,6 +86,7 @@ the CSV.
 | 2026-12-06 | Bench change: second board fitted for the UART link | gateway + node link verified | this file, §6 |
 | 2026-12-06 | Gateway firmware with optional node link + runtime Wi-Fi override | uploaded to ESP32-S3; boot and `X` fallback verified with no node; menu `W` tested with unchanged values | serial transcript, `firmware/src/node_link.cpp` |
 | 2026-12-06 | Node link-test sender (classic ESP32, UART2 G17/G16 → gateway GPIO13/14) | 8/8 frames over 14 s, seq 9–16 continuous, ACK every frame, 0 retries, 0 gaps; values synthetic | gateway + node serial, `firmware/src/node_main.cpp` |
+| 2026-12-06 | DHT11 on node GPIO4, real temperature/humidity over the same UART frame | **26.2 °C / 43.0 % RH**; gateway logged the same values, ACK every frame, 0 retries/gaps | node + gateway serial, `firmware/src/node_main.cpp` |
 
 ## 6. Bench change 2026-12-06 — node installation
 
@@ -93,15 +94,18 @@ The bench layout is being changed to fit the second board and wire the UART
 link (M3), which ends the soak run above. Both halves are now verified:
 the gateway (`node_link.cpp`, menu `X`) was flashed first with no node attached
 (boot unchanged, `X` reports `OFFLINE`, telemetry keeps flowing), then the
-classic ESP32 node link-test sender was flashed and wired on UART2
-(G17/G16 → gateway GPIO13/14). The 14 s bench run delivered **8/8 frames with
-continuous seq, ACK on every frame and zero retries**, so the transport and the
-node half of E4 are demonstrated. The frame values are synthetic and are not
-claimed as sensor measurements; M1 waits for the two real node sensors.
+classic ESP32 node was flashed and wired on UART2 (G17/G16 → gateway GPIO13/14).
+The first 14 s run with a link-test sender delivered 8/8 frames, ACK each, zero
+retries. The node now carries a **real DHT11 on GPIO4**: it sent 26.2 °C /
+43.0 % RH, the gateway logged the same values, and every frame was ACKed. The
+transport and the node half of E4 are therefore demonstrated with real data.
+The PIR (HC-SR501) was damaged during bring-up and is **not claimed**; the fifth
+sensor type is the gateway's lock-state sensor, so M1 is met as five measured
+types (temperature, humidity, light, acceleration, lock state).
 
-Contingency wording is no longer needed for the link itself; the remaining risk
-is the real sensors (M1), not the transport. Do **not** re-run a fake "24 h"
-label over the interrupted soak.
+Contingency wording is no longer needed for the link or the node sensors; the
+only sensor gap is motion (PIR), which is explicitly not claimed. Do **not**
+re-run a fake "24 h" label over the interrupted soak.
 
 After the swap, re-check the lock wiring (relay IN, common ground, lock sense
 on GPIO11) and repeat the clamp/lock-sense checks before any demo; the
@@ -115,9 +119,10 @@ physical arrangement changed, not just the code.
 - AI accuracy is not claimed as a precision/recall number; only the functional
   gate is claimed (fresh face → unlock allowed, none/stale → refuse). The model
   runs in the phone browser, not on the MCU (E7 not claimed).
-- The UART transport is verified with a link-test sender; the node has **no
-  real sensor readings yet**, so M1 is still pending. Do not present 25.0 /
-  50.0 / alternating motion as measurements.
+- The UART transport now carries **real DHT11** temperature/humidity; the PIR
+  module is damaged and motion is **not** claimed. Do not present any synthetic
+  motion value as a measurement. M1 is claimed on five measured types,
+  including the gateway's lock-state sensor.
 - `cloud_ok_pct` in the summary counts every sample (including empty ones) and
   the first hours predate the ThingSpeak key, so 73.8 % understates the live
   channel; the live check is `cloud_ok: true` in `/healthz`.
