@@ -2,8 +2,9 @@
 
 **Embedded System (CEDT) — Final Project 2026**
 
-Group: [group name] · Members: [names + student IDs]
-Repository: https://github.com/jiantan555/embedded-project
+Group: Smart Parcel Box · Repository: https://github.com/jiantan555/embedded-project
+
+Members: Theerith Tantirodchanamate (6833126921), Pongpanot Chantana (6833171021), Tanapong Sirirattanapanya (6833108621), Sirawit Kanchanakhirithamrong (6833266021)
 
 ## Abstract
 
@@ -209,10 +210,10 @@ gateway.
 
 | Member | Role | Part |
 |---|---|---|
-| [name] | System Architect & Integration + PM/Test Lead | plan, architecture, test plan, metrics, report |
-| [name] | Embedded Developer (Sensor Node) | node firmware, UART, wiring, delivery rate |
-| [name] | Embedded Developer (Gateway & Cloud) | firmware, PIN store, protocol, relay, ThingSpeak |
-| [name] | UI/UX & Dashboard | dashboard, camera page, courier terminal, alerts |
+| Theerith Tantirodchanamate (6833126921) | System Architect & Integration + PM/Test Lead | plan, architecture, test plan, metrics, report |
+| Tanapong Sirirattanapanya (6833108621) | Embedded Developer (Sensor Node) | node firmware, UART, wiring, delivery rate |
+| Sirawit Kanchanakhirithamrong (6833266021) | Embedded Developer (Gateway & Cloud) | firmware, PIN store, protocol, relay, ThingSpeak |
+| Pongpanot Chantana (6833171021) | UI/UX & Dashboard | dashboard, camera page, courier terminal, alerts |
 
 Each member's notes, file map and verification are in `docs/ownership/`; the
 commit history records the split from 5 December 2026.

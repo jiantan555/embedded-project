@@ -126,7 +126,7 @@ def convert(markdown: str) -> str:
             elif header[:1] == ["Test"]:
                 widths = [62, 38]
             elif header[:1] == ["Member"]:
-                widths = [12, 40, 48]
+                widths = [28, 32, 40]
             if widths:
                 out.append("<colgroup>" + "".join(f'<col style="width:{w}%">' for w in widths) + "</colgroup>")
             out.append("<thead><tr>" + "".join(f"<th>{inline(cell)}</th>" for cell in header) + "</tr></thead>")
