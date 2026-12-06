@@ -2,7 +2,7 @@
 
 **Embedded System (CEDT) — Final Project 2026**
 
-Group: Smart Parcel Box · Repository: https://github.com/jiantan555/embedded-project
+Group: cvmy · Repository: https://github.com/jiantan555/embedded-project
 
 Members: Theerith Tantirodchanamate (6833126921), Pongpanot Chantana (6833171021), Tanapong Sirirattanapanya (6833108621), Sirawit Kanchanakhirithamrong (6833266021)
 
