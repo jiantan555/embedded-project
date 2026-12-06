@@ -237,8 +237,8 @@
       <tr class="use"><td>10</td><td>I²C SCL — MPU6050 + LCD</td></tr>
       <tr class="use"><td>11</td><td>lock micro-switch</td></tr>
       <tr class="use"><td>12</td><td>KY-012 siren</td></tr>
-      <tr><td>13</td><td>free</td></tr>
-      <tr><td>14</td><td>free</td></tr>
+      <tr class="use"><td>13</td><td>sensor node UART1 RX</td></tr>
+      <tr class="use"><td>14</td><td>sensor node UART1 TX</td></tr>
       <tr class="pwr"><td>5V</td><td>not used as a source</td></tr>
       <tr class="gnd"><td>GND</td><td>the one ground node</td></tr>
     </table>
@@ -441,6 +441,18 @@
       <tr><td>9</td><td><code>8</code></td><td>row 0, top</td></tr>
     </table>
     <p class="cap">The ribbon is one group, so it lands on the consecutive J1 run 4–12. If the keys come out scrambled, swap the row order in <code>testbench_pins.h</code>.</p>
+  </div>
+
+  <div class="card">
+    <h3>Sensor node (second board) — UART1</h3>
+    <table>
+      <tr><th>Node pin</th><th>Gateway pin</th><th>Note</th></tr>
+      <tr><td><code>TX</code></td><td><code>GPIO13</code> (RX1)</td><td>cross the data lines</td></tr>
+      <tr><td><code>RX</code></td><td><code>GPIO14</code> (TX1)</td><td>gateway ACK comes back here</td></tr>
+      <tr><td><code>GND</code></td><td><code>GND</code></td><td>ground is the only shared rail</td></tr>
+      <tr><td><code>3V3</code></td><td>—</td><td>power the node separately</td></tr>
+    </table>
+    <p class="cap">115200 8N1. Frame <code>N,&lt;seq&gt;,&lt;temp&gt;,&lt;hum&gt;,&lt;motion&gt;,&lt;crc8&gt;</code>; ACK <code>A,&lt;seq&gt;,&lt;crc8&gt;</code>. Menu <code>X</code> listens for 10 s; with nothing wired it prints <code>OFFLINE</code> and the gateway keeps working. <code>T</code> sends a test frame (jumper TX→RX to loop it).</p>
   </div>
 
   <div class="card">

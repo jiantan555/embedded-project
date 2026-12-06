@@ -80,7 +80,9 @@ POST /api/v1/devices/{device_id}/telemetry
 ```
 
 Telemetry ต้องเป็นข้อมูล PIN-free เช่น `uptime_s`, `rssi`, `free_heap`,
-`door_open`, `lock_engaged`, `temperature_c`, `firmware_version` และ `locked_out`
+`door_open`, `lock_engaged`, `temperature_c`, `firmware_version` และ `locked_out`;
+เมื่อ sensor node online จะมี `node_online`, `node_humidity`, `node_motion`,
+`node_seq`, `node_delivery_pct` เพิ่ม (allowlist ฝั่ง relay รองรับแล้ว)
 
 ## 7. Firmware
 
@@ -144,6 +146,46 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
 - ผลทดสอบบนเบนช์ (ค่าที่อ่านได้จริง) และกับดักเรื่อง pull-up อยู่ที่
   `docs/sensors-plan.md` §6; ค่า 400 ในโค้ดเป็นค่าชั่วคราวสำหรับใช้ finger
   ต้องคาลิเบรตใหม่เมื่อประกอบกล่องจริง
+
+### Sensor node (บอร์ดที่สอง) — UART1
+
+บอร์ด node เป็นอุปกรณ์เสริม: gateway ต้องบูตและเดโมได้เหมือนเดิมเมื่อไม่มี node
+
+```text
+node TX  -> GPIO13 (RX1)
+node RX  -> GPIO14 (TX1)
+node GND -> GND          (ห้ามต่อ 3V3/5V ข้ามบอร์ด)
+115200 8N1
+```
+
+เฟรม: `N,<seq>,<temp>,<hum>,<motion>,<crc8>` (CRC-8/ATM poly 0x07 ของทุกตัวอักษร
+ก่อน comma ตัวสุดท้าย) gateway ตอบ `A,<seq>,<crc8>`; seq ซ้ำ = ACK ซ้ำแต่ไม่นับ
+delivery, seq หาย = นับเป็น gap
+
+- เมนู `X` ฟัง 10 วินาที พิมพ์ `ONLINE/OFFLINE`, frames/dup/corrupt/gaps/delivery
+- เมนู `X` แล้วกด `T` = ส่งเฟรมทดสอบ (ต้อง jumper TX→RX เพื่อเห็นมันกลับมา)
+- ถ้าไม่มี node: `[node] offline` และทุกอย่างยังทำงาน — นี่คือ fallback ที่ต้องการ
+- เมื่อ node online, telemetry จะแนบ `temperature_c`, `node_humidity`,
+  `node_motion`, `node_seq`, `node_delivery_pct` (relay allowlist รองรับแล้ว)
+- สายไฟและตาราง pin: `docs/sensor-wiring.html` §4
+
+### เปลี่ยน Wi-Fi / IP ของ relay โดยไม่ต้องแฟลชใหม่ (เมนู `W`)
+
+ย้ายโต๊ะแล้ว SSID, รหัสผ่าน และ IP ของโน้ตบุ๊กเปลี่ยน — ค่าเหล่านี้เก็บใน NVS
+ได้จากเมนู `W` ทาง serial (ค่าเริ่มต้นยังมาจาก `secrets.h`):
+
+```text
+W
+SSID: <new-ssid>            (Enter = คงค่าเดิม)
+Password (Enter keeps): **** (ซ่อน, Enter = คงค่าเดิม)
+Relay URL (http://ip:8012): http://192.168.x.y:8012
+Connect now? [y/N]: y
+```
+
+บันทึกแล้ว `[net] saved: ...`; `U` แสดงสถานะ, `5` ทดสอบ Wi-Fi + SNTP
+ESP32 รับเฉพาะ **2.4 GHz** — ถ้า AP เป็น 5 GHz อย่างเดียวจะสแกนไม่เห็น
+`W` ไม่พิมพ์รหัสผ่าน และไม่เก็บรหัสผ่านลง git
+ถ้าตั้งค่าผิดจนต่อไม่ได้ กด `Z` เพื่อล้างค่าใน NVS กลับไปใช้ `secrets.h`
 
 ## 8. HTTPS สำหรับหน้าโทรศัพท์
 

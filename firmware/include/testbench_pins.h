@@ -56,6 +56,15 @@
 #define TB_LOCK_SENSE 11
 #define TB_LOCK_SENSE_LOCKED LOW
 
+// Optional sensor node on UART1. The node is a second board; the gateway must
+// boot and demo identically when it is absent. GPIO13/14 are free here (the
+// keypad owns 4-8/15-18, I2C 9/10, lock sense 11, buzzer 12, relay 47).
+// Cross the wires: node TX -> GPIO13, node RX -> GPIO14, GND to GND only.
+#define TB_NODE_RX 13
+#define TB_NODE_TX 14
+#define TB_NODE_BAUD 115200
+#define TB_NODE_TIMEOUT_MS 10000  // 10 s without a frame -> node offline
+
 // 16x2 I2C LCD (PCF8574 backpack, default address 0x27).
 // GPIO9/10 are free after the keypad block (adjacent on J1 pins 15-16).
 #define TB_LCD_I2C_ADDR 0x27

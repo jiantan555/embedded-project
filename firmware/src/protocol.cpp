@@ -13,8 +13,10 @@
 
 namespace {
 
+String base_override;  // set by Protocol::setBaseUrl(); empty = API_BASE
+
 String relayBaseUrl() {
-  String base = String(API_BASE);
+  String base = base_override.length() ? base_override : String(API_BASE);
   while (base.endsWith("/")) {
     base.remove(base.length() - 1);
   }
@@ -68,6 +70,13 @@ void Protocol::setPollWait(uint8_t seconds) {
     seconds = 30;
   }
   poll_wait_s_ = seconds;
+}
+
+void Protocol::setBaseUrl(const String &base) {
+  base_override = base;
+  while (base_override.endsWith("/")) {
+    base_override.remove(base_override.length() - 1);
+  }
 }
 
 void Protocol::tick() {

@@ -35,7 +35,7 @@ hardware measurements.
 | T12 | Relay down | Stop the relay, then restart | Dashboard offline; board keeps polling; recovers without reboot | pass |
 | T13 | Power loss | Cut board power mid-session | Relay inactive at boot; NVS PIN hash survives; box recovers | pass (bench) |
 | T14 | Tamper | Tilt/shock the box while armed | Siren + `tamper` event + Telegram; relay never fires | pass (bench) |
-| T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | pending |
+| T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | gateway side pass (menu X: OFFLINE, gateway unaffected); node frame pending |
 | T16 | Cloud mirror | One telemetry update | ThingSpeak row with the mapped fields; PIN never present | pass (live ThingSpeak) |
 | T17 | Sensor event queue | Open/close the lid while live | Serial prints `[door] opened/closed`; event reaches telemetry | rehearse (queue done; node link pending) |
 
@@ -83,13 +83,18 @@ the CSV.
 | 2026-12-05 | 24 h soak started 08:03 UTC | running | `data/soak-24h.csv` |
 | 2026-12-05 | ThingSpeak live | `cloud_ok: true`, channel accepted the update | `GET /api/v1/healthz` |
 | 2026-12-06 | 24 h soak finalized at 23.8 h (07:52 UTC), stopped for the node installation | 100 % requests, 99.85 % online, 0 resets, 4 sleep gaps (18.4 h) | `data/soak-24h.summary.json` |
-| 2026-12-06 | Bench change: second board fitted for the UART link | — | this file, §6 |
+| 2026-12-06 | Bench change: second board fitted for the UART link | gateway side flashed; node frame pending | this file, §6 |
+| 2026-12-06 | Gateway firmware with optional node link + runtime Wi-Fi override | uploaded to ESP32-S3; boot and `X` fallback verified with no node; menu `W` tested with unchanged values | serial transcript, `firmware/src/node_link.cpp` |
 
 ## 6. Bench change 2026-12-06 — node installation
 
 The bench layout is being changed to fit the second board and wire the UART
-link (M3), which ends the soak run above. Two outcomes, both acceptable but
-they must be described differently:
+link (M3), which ends the soak run above. The gateway half is now in the default
+image (`node_link.cpp`, menu `X`) and was flashed on 6 Dec with no node attached:
+boot is unchanged, `X` reports `OFFLINE`, telemetry keeps flowing. That is the
+fallback requirement. End-to-end frames still need the node firmware.
+
+Two outcomes, both acceptable but they must be described differently:
 
 - **UART verified today:** run the node → gateway frame at the demo, record
   `N,<seq>,<temp>,<hum>,<motion>,<crc>` plus ACK/retry, mark M3 and the node

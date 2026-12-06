@@ -29,6 +29,7 @@
 #include <time.h>
 
 #include "config.h"
+#include "node_link.h"
 #include "pin_store.h"
 #include "protocol.h"
 #include "secrets.h"
@@ -77,6 +78,15 @@ uint8_t lcd_page = 0;
 PinStore pinStore;
 Protocol protocol;
 Sensors sensors;
+NodeLink node_link;
+
+// Runtime network override, stored in NVS. The bench moves between workplaces
+// and the SSID, password and laptop IP all change; reflashing for every move is
+// how a demo dies. Empty NVS values fall back to secrets.h.
+String net_ssid = WIFI_SSID;
+String net_pass = WIFI_PASS;
+String net_base = API_BASE;
+bool net_override = false;
 bool web_started = false;
 
 Mode mode = MODE_MENU;
@@ -144,6 +154,43 @@ char serialKey() {
     return c;
   }
   return 0;
+}
+
+// Blocking line reader for the menu only (never used in live mode). The
+// password is masked and the buffer is wiped after it is stored, so a Wi-Fi
+// password is not left in a long-lived String.
+String readSerialLine(const char *prompt, bool mask, uint32_t timeout_ms) {
+  Serial.print(prompt);
+  String out;
+  const uint32_t start = millis();
+  while (millis() - start < timeout_ms) {
+    while (Serial.available() > 0) {
+      const char c = static_cast<char>(Serial.read());
+      if (c == '\r') {
+        continue;
+      }
+      if (c == '\n') {
+        Serial.println();
+        return out;
+      }
+      if (c == 8 || c == 127) {
+        if (out.length() > 0) {
+          out.remove(out.length() - 1);
+          if (!mask) {
+            Serial.print("\b \b");
+          }
+        }
+        continue;
+      }
+      if (c >= 32 && out.length() < 96) {
+        out += c;
+        Serial.print(mask ? '*' : c);
+      }
+    }
+    delay(10);
+  }
+  Serial.println();
+  return out;
 }
 
 String fitLine(const String &text) {
@@ -255,6 +302,56 @@ String makeWrongPin(const String &pin) {
 
 // ---------- network ----------
 
+// NVS values win over secrets.h. They are written by menu W. The password is
+// never printed; it is stored in NVS like any ESP32 Wi-Fi credential.
+void loadNetConfig() {
+  Preferences prefs;
+  if (!prefs.begin("net", true)) {
+    return;
+  }
+  const String ssid = prefs.getString("ssid", "");
+  const String pass = prefs.getString("pass", "");
+  const String base = prefs.getString("base", "");
+  prefs.end();
+  if (ssid.length()) {
+    net_ssid = ssid;
+  }
+  if (pass.length()) {
+    net_pass = pass;
+  }
+  if (base.length()) {
+    net_base = base;
+  }
+  net_override = ssid.length() || base.length();
+}
+
+bool saveNetConfig() {
+  Preferences prefs;
+  if (!prefs.begin("net", false)) {
+    return false;
+  }
+  prefs.putString("ssid", net_ssid);
+  prefs.putString("pass", net_pass);
+  prefs.putString("base", net_base);
+  prefs.end();
+  net_override = true;
+  return true;
+}
+
+void clearNetConfig() {
+  Preferences prefs;
+  if (prefs.begin("net", false)) {
+    prefs.clear();
+    prefs.end();
+  }
+  net_ssid = WIFI_SSID;
+  net_pass = WIFI_PASS;
+  net_base = API_BASE;
+  net_override = false;
+  Serial.println("[net] NVS override cleared; secrets.h values restored");
+  lcdShow("Net reset", "secrets.h");
+}
+
 namespace {
 void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
   if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
@@ -286,10 +383,10 @@ bool wifiConnect(uint32_t timeout_ms) {
     delay(300);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
-    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    WiFi.begin(net_ssid.c_str(), net_pass.c_str());
 
     Serial.printf("[wifi] attempt %d/3", attempt);
-    lcdShow("WiFi connecting", String(WIFI_SSID));
+    lcdShow("WiFi connecting", net_ssid);
     const uint32_t start = millis();
     uint32_t last_dot = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < timeout_ms) {
@@ -310,8 +407,8 @@ bool wifiConnect(uint32_t timeout_ms) {
     Serial.printf("[wifi] attempt %d failed status=%d\n", attempt,
                   static_cast<int>(WiFi.status()));
   }
-  Serial.println("[wifi] FAILED after 3 attempts (check secrets.h / router)");
-  lcdShow("WiFi FAILED", "check secrets.h");
+  Serial.println("[wifi] FAILED after 3 attempts (menu W = change SSID/relay URL)");
+  lcdShow("WiFi FAILED", "menu W");
   // Diagnostic: what the radio can see. SSIDs are broadcast; no secrets here.
   const int found = WiFi.scanNetworks();
   Serial.printf("[wifi] scan: %d network(s)\n", found);
@@ -345,7 +442,7 @@ bool timeSync(uint32_t timeout_ms) {
 }
 
 String apiBase() {
-  String base = String(API_BASE);
+  String base = net_base;
   while (base.endsWith("/")) {
     base.remove(base.length() - 1);
   }
@@ -492,7 +589,7 @@ void flushTelemetryQueue() {
 // only fields the relay's allowlist accepts. If it cannot be delivered it is
 // queued, not dropped.
 void reportTelemetry(const char *event) {
-  StaticJsonDocument<320> doc;
+  StaticJsonDocument<512> doc;
   doc["uptime_s"] = millis() / 1000;
   doc["rssi"] = WiFi.RSSI();
   doc["free_heap"] = ESP.getFreeHeap();
@@ -502,6 +599,17 @@ void reportTelemetry(const char *event) {
   }
   doc["lock_engaged"] = digitalRead(TB_LOCK_SENSE) == TB_LOCK_SENSE_LOCKED;
   doc["pin_active"] = pinStore.status().pin_active;
+  // Node readings are forwarded only while the link is fresh, so a stale value
+  // can never look like a live measurement. The relay allowlist accepts these
+  // fields; no PIN or image material is involved.
+  if (node_link.online()) {
+    doc["temperature_c"] = node_link.tempC();
+    doc["node_online"] = true;
+    doc["node_humidity"] = node_link.humidity();
+    doc["node_motion"] = node_link.motion();
+    doc["node_seq"] = node_link.lastSeq();
+    doc["node_delivery_pct"] = node_link.stats().delivery_pct;
+  }
   doc["event"] = event;
   String payload;
   serializeJson(doc, payload);
@@ -581,7 +689,7 @@ void drawMenu() {
   } else if (lcd_page == 2) {
     lcdShow("N Enter PIN", "U Status  S Menu");
   } else {
-    lcdShow("C Lid  G Gyro", "T Siren  V Quiet");
+    lcdShow("C Lid G Gyro", "X Node W Net");
   }
 }
 
@@ -633,6 +741,9 @@ void showMenu() {
   Serial.println(" G Gyro / theft monitor (tilt, shock, armed)");
   Serial.println(" T Alarm test (siren + both LEDs)");
   Serial.println(" V Silence / clear alarm");
+  Serial.println(" X Sensor node link (UART1 RX=13 TX=14, 10 s listen)");
+  Serial.println(" W Wi-Fi SSID / password / relay URL (saved in NVS)");
+  Serial.println(" Z Clear the NVS network override (back to secrets.h)");
   Serial.println(" S Menu   L/R LCD page   (serial: type the same key + Enter)");
   Serial.println(" Relay keys (4 P A Q D) need a second press within 5 s");
 }
@@ -1043,6 +1154,100 @@ void testWifi() {
   lcdShow("WiFi done", WiFi.localIP().toString());
 }
 
+// Menu W: the bench moves between workplaces, so the SSID, password and relay
+// IP are runtime values. Enter keeps the current value; the password is masked
+// and the temporary String is wiped after it is written to NVS.
+void testStatus();  // defined below; menu W prints the result after connecting
+
+void testNetConfig() {
+  Serial.println("[net] runtime network override (NVS; secrets.h is the fallback)");
+  Serial.printf("[net] SSID='%s' relay=%s source=%s\n", net_ssid.c_str(), apiBase().c_str(),
+                net_override ? "NVS" : "secrets.h");
+  Serial.println("[net] Enter keeps a value; password is masked; 2 min per field");
+
+  const String ssid = readSerialLine("SSID: ", false, 120000);
+  String pass = readSerialLine("Password (Enter keeps): ", true, 120000);
+  const String base = readSerialLine("Relay URL (http://ip:8012): ", false, 120000);
+
+  bool changed = false;
+  if (ssid.length()) {
+    net_ssid = ssid;
+    changed = true;
+  }
+  if (pass.length()) {
+    net_pass = pass;
+    changed = true;
+  }
+  if (base.length()) {
+    net_base = base;
+    changed = true;
+  }
+  wipe(pass);
+
+  if (changed) {
+    while (net_base.endsWith("/")) {
+      net_base.remove(net_base.length() - 1);
+    }
+    if (saveNetConfig()) {
+      Serial.printf("[net] saved: ssid='%s' relay=%s\n", net_ssid.c_str(), net_base.c_str());
+    } else {
+      Serial.println("[net] NVS open failed; values used for this session only");
+    }
+  } else {
+    Serial.println("[net] nothing changed");
+  }
+  protocol.setBaseUrl(apiBase());
+
+  const String answer = readSerialLine("Connect now? [y/N]: ", false, 30000);
+  if (answer == "y" || answer == "Y") {
+    WiFi.disconnect(true, true);
+    delay(200);
+    if (wifiConnect(20000)) {
+      testStatus();
+      lcdShow("WiFi OK", WiFi.localIP().toString());
+      return;
+    }
+  }
+  lcdShow("Net saved", net_ssid);
+  Serial.println("[net] S = menu");
+}
+
+// Menu X: listen to the node for 10 s and print what arrives. The point is
+// also the negative case: with no node wired this must simply report offline
+// and leave the gateway fully usable.
+void testNodeLink() {
+  Serial.println("[test] sensor node link (UART1 RX=GPIO13 TX=GPIO14, 115200 8N1)");
+  Serial.println("[node] listening 10 s; T sends a loopback test frame; S skips");
+  const uint32_t start = millis();
+  while (millis() - start < 10000) {
+    node_link.poll();
+    const char key = serialKey();
+    if (key == 'S') {
+      break;
+    }
+    if (key == 'T') {
+      node_link.sendTestFrame();
+    }
+    delay(10);
+  }
+  const NodeLink::Stats s = node_link.stats();
+  Serial.printf("[node] %s frames=%lu dup=%lu corrupt=%lu gaps=%lu delivery=%.1f%% %s\n",
+                s.online ? "ONLINE" : "OFFLINE", static_cast<unsigned long>(s.accepted),
+                static_cast<unsigned long>(s.duplicates), static_cast<unsigned long>(s.corrupt),
+                static_cast<unsigned long>(s.gaps), s.delivery_pct,
+                s.have_frame ? "last frame seen" : "no frame yet");
+  if (s.have_frame) {
+    Serial.printf("[node] seq=%lu temp=%.1f hum=%.1f motion=%d\n",
+                  static_cast<unsigned long>(s.last_seq), node_link.tempC(),
+                  node_link.humidity(), node_link.motion() ? 1 : 0);
+  } else {
+    Serial.println("[node] no frame received. Gateway is unaffected; check:");
+    Serial.println("[node]   node TX -> GPIO13, node RX -> GPIO14, GND-GND only");
+    Serial.println("[node]   node baud 115200 8N1; frame N,seq,temp,hum,motion,crc8");
+  }
+  lcdShow(s.online ? "Node online" : "Node offline", s.have_frame ? "see serial" : "optional");
+}
+
 void testRelayHttp() {
   Serial.println("[test] relay HTTPS reachability + device auth");
   if (!wifiConnect(15000)) {
@@ -1269,6 +1474,7 @@ void enterLive() {
   }
   relayWrite(false);
   protocol.begin(&pinStore);
+  protocol.setBaseUrl(apiBase());
   // The bench has no battery to protect: a 1 s window keeps S responsive
   // instead of stranding the keypress inside a 20 s HTTP GET.
   protocol.setPollWait(1);
@@ -1398,6 +1604,15 @@ void handleMenuKey(char key) {
       sensors.silenceAlarm();
       Serial.println("[alarm] silenced and cleared");
       lcdShow("Alarm cleared", "");
+      break;
+    case 'W':
+      testNetConfig();
+      break;
+    case 'X':
+      testNodeLink();
+      break;
+    case 'Z':
+      clearNetConfig();
       break;
     case 'L':
       lcd_page = static_cast<uint8_t>((lcd_page + 3) % 4);
@@ -1673,6 +1888,13 @@ void setup() {
                 relayActiveLevel() == HIGH ? "HIGH" : "LOW");
   Serial.printf("[lock] sense GPIO%d, ISR on CHANGE\n", TB_LOCK_SENSE);
 
+  // The node UART is optional. Starting it here only claims two GPIOs; it does
+  // not wait for a peer, so boot is identical with the second board absent.
+  loadNetConfig();
+  node_link.begin();
+  Serial.printf("[net] ssid='%s' relay=%s source=%s\n", net_ssid.c_str(), apiBase().c_str(),
+                net_override ? "NVS" : "secrets.h");
+
   Wire.begin(TB_LCD_SDA, TB_LCD_SCL);
   Wire.setTimeOut(50);
   sensors.begin();
@@ -1688,6 +1910,7 @@ void setup() {
 
   pinStore.begin();
   protocol.begin(&pinStore);
+  protocol.setBaseUrl(apiBase());
 
   // Both status LEDs cycle R/G/B/white once, so a miswired channel is obvious
   // before anything else runs. Replaces the old single status LED on GPIO2.
@@ -1704,6 +1927,16 @@ void loop() {
   // Deferred work for the lock ISR and the offline telemetry queue.
   pollLockEdge();
   flushTelemetryQueue();
+  // Optional sensor node: bounded drain, never blocks. A missing node is not an
+  // error; an unplug is reported once so the dashboard sees the link drop.
+  node_link.poll();
+  static bool node_was_online = false;
+  const bool node_now_online = node_link.online();
+  if (node_now_online != node_was_online) {
+    node_was_online = node_now_online;
+    Serial.printf("[node] link %s\n", node_now_online ? "up" : "down");
+    reportTelemetry(node_now_online ? "node_online" : "node_offline");
+  }
   // Theft detection runs in its own task and posts events on a FreeRTOS queue;
   // this is the consumer. Drain it before the mode switch so a short event is
   // not lost. E1: sensor task (prio 2) -> queue -> loop; I2C mutex shared.

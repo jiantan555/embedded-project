@@ -16,6 +16,10 @@ class Protocol {
   // demo shortens it so a keypress is not stranded inside a blocking GET.
   void setPollWait(uint8_t seconds);
 
+  // Runtime relay origin. The demo can store a different laptop IP in NVS when
+  // the workplace LAN changes, without rebuilding the image.
+  void setBaseUrl(const String &base);
+
   // Best-effort telemetry POST. Never blocks longer than a few seconds and
   // silently gives up when the relay is unreachable: reporting must not
   // delay a queued command or an actuation cutoff.
@@ -46,6 +50,7 @@ class Protocol {
   uint8_t dedupe_index_ = 0;
 
   uint8_t poll_wait_s_ = POLL_WAIT_S;
+  String base_url_;  // empty -> API_BASE from secrets.h
 
   void poll();
   void dispatch(const String &id, const String &type, const String &payload_json);

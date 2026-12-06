@@ -405,7 +405,7 @@ POST /api/v1/devices/{id}/telemetry
       <tbody>
         <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="warn">2 types on the gateway; node fitted 6 Dec, its 2 types pending link</span></td></tr>
         <tr><td>M2</td><td>≥1 actuator controlled by the system</td><td><span class="ok">Solenoid lock via relay GPIO47</span></td></tr>
-        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="warn">UART link wired; not yet verified end-to-end</span></td></tr>
+        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="warn">Gateway receiver flashed 6 Dec; node frame pending</span></td></tr>
         <tr><td>M4</td><td>AI output controls an actuator / decision (closed loop)</td><td><span class="ok">Face verdict gates the PIN and the unlock</span></td></tr>
         <tr><td>M5</td><td>Raw data to cloud storage + dashboard</td><td><span class="ok">Live ThingSpeak channel; raw telemetry, no PIN</span></td></tr>
         <tr><td>M6</td><td>Notification system</td><td><span class="ok">Telegram: PIN, unlock, failures, tamper</span></td></tr>

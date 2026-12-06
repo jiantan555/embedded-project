@@ -418,7 +418,7 @@ async function handle(req, res) {
     }
     if (parts[4] === "telemetry" && req.method === "POST") {
       const payload = await body(req);
-      const allowed = ["uptime_s", "rssi", "free_heap", "temperature_c", "door_open", "lock_engaged", "relay_active", "wifi_connected", "time_synced", "pin_active", "pin_used", "pin_expired", "locked_out", "firmware_version", "event"];
+      const allowed = ["uptime_s", "rssi", "free_heap", "temperature_c", "door_open", "lock_engaged", "relay_active", "wifi_connected", "time_synced", "pin_active", "pin_used", "pin_expired", "locked_out", "firmware_version", "event", "node_online", "node_humidity", "node_motion", "node_seq", "node_delivery_pct"];
       if (!payload || Object.keys(payload).some((key) => !allowed.includes(key))) return json(res, 422, { detail: "telemetry contains an unsupported field" });
       state.telemetry = { ts: now(), payload }; state.lastSeen = now(); state.lastStatus = { ...(state.lastStatus || {}), ...payload }; persistSoon();
       if (payload.event === "unlock") lastUnlockTs = now();
