@@ -147,29 +147,50 @@ flyback diode และ power-loss ระหว่างช่วงปลดล
   `docs/sensors-plan.md` §6; ค่า 400 ในโค้ดเป็นค่าชั่วคราวสำหรับใช้ finger
   ต้องคาลิเบรตใหม่เมื่อประกอบกล่องจริง
 
-### Sensor node (บอร์ดที่สอง) — UART1
+### Sensor node (บอร์ดที่สอง) — UART2 ↔ UART1
 
 บอร์ด node เป็นอุปกรณ์เสริม: gateway ต้องบูตและเดโมได้เหมือนเดิมเมื่อไม่มี node
+สถานะ 6 ธ.ค. 2026: **ลิงก์ผ่านการทดสอบแล้ว** ด้วย link-test sender
+(8/8 เฟรม, ACK ทุกเฟรม, seq ต่อเนื่อง, 0 retry) แต่ยังไม่มีเซนเซอร์จริงบน node
 
 ```text
-node TX  -> GPIO13 (RX1)
-node RX  -> GPIO14 (TX1)
-node GND -> GND          (ห้ามต่อ 3V3/5V ข้ามบอร์ด)
+node G17 (UART2 TX) -> gateway GPIO13 (RX1)   J1 pin 19
+node G16 (UART2 RX) <- gateway GPIO14 (TX1)   J1 pin 20
+node GND            -- gateway GND            (GND เท่านั้น)
 115200 8N1
 ```
+
+**กับดักที่เจอจริงบนเบนช์:** ขา `TX`/`RX`/`TXD`/`RXD` ทั้งหมดบน gateway คือ UART0
+(GPIO43/44) ห้ามใช้กับ node; ต้องใช้ขาตัวเลข **13** และ **14** เท่านั้น
+ส่วนบอร์ด node DevKit V1 (30 ขา) ขา UART2 พิมพ์ว่า **G17/G16** ไม่ใช่ TX2/RX2
+และห้ามใช้ `TXD`/`RXD` ของ node (เป็น UART0 คอนโซล USB)
 
 เฟรม: `N,<seq>,<temp>,<hum>,<motion>,<crc8>` (CRC-8/ATM poly 0x07 ของทุกตัวอักษร
 ก่อน comma ตัวสุดท้าย) gateway ตอบ `A,<seq>,<crc8>`; seq ซ้ำ = ACK ซ้ำแต่ไม่นับ
 delivery, seq หาย = นับเป็น gap
 
 - เมนู `X` ฟัง 10 วินาที พิมพ์ `ONLINE/OFFLINE`, frames/dup/corrupt/gaps/delivery
-- เมนู `X` แล้วกด `T` = ส่งเฟรมทดสอบ (ต้อง jumper TX→RX เพื่อเห็นมันกลับมา)
-- ถ้าไม่มี node: `[node] offline` และทุกอย่างยังทำงาน — นี่คือ fallback ที่ต้องการ
+- เมนู `X` แล้วกด `T` = ส่งเฟรมทดสอบ (ต้อง jumper GPIO14→GPIO13 เพื่อเห็นมันกลับมา)
 - เมื่อ node online, telemetry จะแนบ `temperature_c`, `node_humidity`,
   `node_motion`, `node_seq`, `node_delivery_pct` (relay allowlist รองรับแล้ว)
 - สายไฟและตาราง pin: `docs/sensor-wiring.html` §4
 
-### เปลี่ยน Wi-Fi / IP ของ relay โดยไม่ต้องแฟลชใหม่ (เมนู `W`)
+#### แฟลชบอร์ด node (link-test image)
+
+```bash
+pio run -d firmware -e node -t upload
+pio device monitor -d firmware -e node -b 115200
+```
+
+ถ้า esptool ขึ้น `Wrong boot mode` หรือ `Invalid head of packet`:
+
+1. **ถอดสาย data 2 เส้น** ระหว่าง node กับ gateway ออกก่อน (เหลือ GND ได้)
+   เพราะถ้าสายไปแตะ UART0 จะรบกวนการแฟลช
+2. กด **BOOT (IO0)** ค้างไว้ กด **EN** หนึ่งครั้ง แล้วปล่อย EN (ยังกด BOOT)
+3. สั่ง upload แล้วค่อยปล่อย BOOT เมื่อขึ้น `Chip is ESP32...`
+4. ต่อสายกลับ: node **G17 → gateway 13**, node **G16 → gateway 14**, GND-GND
+
+#### เปลี่ยน Wi-Fi / IP ของ relay โดยไม่ต้องแฟลชใหม่ (เมนู `W`)
 
 ย้ายโต๊ะแล้ว SSID, รหัสผ่าน และ IP ของโน้ตบุ๊กเปลี่ยน — ค่าเหล่านี้เก็บใน NVS
 ได้จากเมนู `W` ทาง serial (ค่าเริ่มต้นยังมาจาก `secrets.h`):

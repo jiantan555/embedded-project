@@ -62,9 +62,11 @@ for mobile inference [1].
 
 The sensor node is the second board. It is the part that makes the topology a
 real node→gateway→cloud system: two sensor types on the node, two or more on
-the gateway. The node board arrived on 6 December 2026 and is being fitted on
-the bench; the UART link is **not yet verified**, so the node path is reported
-as pending. The gateway and cloud paths are complete and measured.
+the gateway. The node board arrived on 6 December 2026. Its UART link is now
+verified end to end with a link-test sender (synthetic frame values, ACK on
+every frame); **real sensor readings are the remaining step**, so the node's
+sensor contribution is still reported as pending. The gateway and cloud paths
+are complete and measured.
 
 ### 3.2 Gateway
 
@@ -172,7 +174,7 @@ The full procedure and the case matrix are in `docs/test-plan.md`.
 | Tamper → siren + event + Telegram | pass |
 | Wi-Fi loss → fail closed, queue flush on return | pass (bench) |
 | Cloud mirror (live ThingSpeak) | pass |
-| Sensor node unplug | pending (node fitted 6 Dec; UART link not verified) |
+| Sensor node unplug | pass (gateway marks link down/up, keeps working; ACK resumes) |
 
 Quantitative results:
 
@@ -184,6 +186,7 @@ Quantitative results:
 | Telemetry freshness | soak `telemetry_age_s` | ~10 s typical; 12 357 s max, measured across a sleep gap |
 | Face gate (functional) | `/camera` fresh, absent and stale cases | fresh → unlock allowed; none/stale → refused, PIN not consumed. No precision/recall claim |
 | Lock stroke | bench sweep, 6 pulses | opens ~900 ms after energise, re-latches ~1.35 s after release |
+| Node UART link (bench) | link-test sender → gateway, one frame every 2 s | **8/8 frames over 14 s, seq 9–16 continuous, ACK every frame, 0 retries, 0 gaps**; values are synthetic, not sensor measurements |
 
 The control-path number is a lower bound: it includes the relay queue, the
 poll, the fake board's handling and the ack, but not the ESP32 radio or the
@@ -202,24 +205,25 @@ lock, it adds the one-time PIN, the face gate and the delivery-specific audit
 trail. The strongest design choice is the authority split: compromising the
 relay does not reveal a usable PIN, and a stale face verdict cannot be replayed.
 The weakest points are the single relay process (a laptop is a demo server, not
-a service), the missing sensor node at measurement time, and the fact that the
-face model runs on the phone rather than on the MCU, so on-device AI (E7) is
-not claimed.
+a service), the absence of real node sensor readings at measurement time (the
+UART link itself is verified), and the fact that the face model runs on the
+phone rather than on the MCU, so on-device AI (E7) is not claimed.
 
 Privacy was treated as a constraint: camera frames stay in the browser, only a
 boolean verdict is posted, the PIN is never stored outside the board, and the
-relay keeps no image bytes. The next step is to fit the node, run the same
-metrics on hardware, and replace the laptop relay with a small always-on
-gateway.
+relay keeps no image bytes. The next step is to fit the two node sensors and
+replace their synthetic values with real readings, run the same metrics on
+hardware, and move the laptop relay to a small always-on gateway.
 
 ### 6.1 Bench change and contingency (6 December 2026)
 
 The bench was rearranged on 6 December to fit the second board and wire the
-UART link, which ended the soak run at 23.8 h. If the UART link is not verified
-by the end of the day, the report keeps M3 pending and E4 at its gateway/cloud
-half only; no delivery-rate or node-ack claim is made. A pending item that is
-labelled as pending is defensible; a claimed item that cannot be demonstrated
-is not. After the swap the lock wiring and the clamp/lock-sense checks are
+UART link, which ended the soak run at 23.8 h. The link was then verified with
+a link-test sender: 8/8 frames, continuous sequence numbers, an ACK for every
+frame and zero retries over the 14 s bench run, so the node→gateway transport
+and the node half of E4 are demonstrated. The synthetic values are explicitly
+not claimed as sensor measurements; M1 still waits for the two real node
+sensors. After the swap the lock wiring and the clamp/lock-sense checks are
 repeated, because the physical arrangement changed as well as the code.
 
 ## 7. Roles, contributions and AI declaration

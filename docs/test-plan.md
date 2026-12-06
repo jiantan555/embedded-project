@@ -35,7 +35,7 @@ hardware measurements.
 | T12 | Relay down | Stop the relay, then restart | Dashboard offline; board keeps polling; recovers without reboot | pass |
 | T13 | Power loss | Cut board power mid-session | Relay inactive at boot; NVS PIN hash survives; box recovers | pass (bench) |
 | T14 | Tamper | Tilt/shock the box while armed | Siren + `tamper` event + Telegram; relay never fires | pass (bench) |
-| T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | gateway side pass (menu X: OFFLINE, gateway unaffected); node frame pending |
+| T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | pass (menu X: OFFLINE; gateway unaffected); link up/down both observed |
 | T16 | Cloud mirror | One telemetry update | ThingSpeak row with the mapped fields; PIN never present | pass (live ThingSpeak) |
 | T17 | Sensor event queue | Open/close the lid while live | Serial prints `[door] opened/closed`; event reaches telemetry | rehearse (queue done; node link pending) |
 
@@ -83,28 +83,25 @@ the CSV.
 | 2026-12-05 | 24 h soak started 08:03 UTC | running | `data/soak-24h.csv` |
 | 2026-12-05 | ThingSpeak live | `cloud_ok: true`, channel accepted the update | `GET /api/v1/healthz` |
 | 2026-12-06 | 24 h soak finalized at 23.8 h (07:52 UTC), stopped for the node installation | 100 % requests, 99.85 % online, 0 resets, 4 sleep gaps (18.4 h) | `data/soak-24h.summary.json` |
-| 2026-12-06 | Bench change: second board fitted for the UART link | gateway side flashed; node frame pending | this file, §6 |
+| 2026-12-06 | Bench change: second board fitted for the UART link | gateway + node link verified | this file, §6 |
 | 2026-12-06 | Gateway firmware with optional node link + runtime Wi-Fi override | uploaded to ESP32-S3; boot and `X` fallback verified with no node; menu `W` tested with unchanged values | serial transcript, `firmware/src/node_link.cpp` |
+| 2026-12-06 | Node link-test sender (classic ESP32, UART2 G17/G16 → gateway GPIO13/14) | 8/8 frames over 14 s, seq 9–16 continuous, ACK every frame, 0 retries, 0 gaps; values synthetic | gateway + node serial, `firmware/src/node_main.cpp` |
 
 ## 6. Bench change 2026-12-06 — node installation
 
 The bench layout is being changed to fit the second board and wire the UART
-link (M3), which ends the soak run above. The gateway half is now in the default
-image (`node_link.cpp`, menu `X`) and was flashed on 6 Dec with no node attached:
-boot is unchanged, `X` reports `OFFLINE`, telemetry keeps flowing. That is the
-fallback requirement. End-to-end frames still need the node firmware.
+link (M3), which ends the soak run above. Both halves are now verified:
+the gateway (`node_link.cpp`, menu `X`) was flashed first with no node attached
+(boot unchanged, `X` reports `OFFLINE`, telemetry keeps flowing), then the
+classic ESP32 node link-test sender was flashed and wired on UART2
+(G17/G16 → gateway GPIO13/14). The 14 s bench run delivered **8/8 frames with
+continuous seq, ACK on every frame and zero retries**, so the transport and the
+node half of E4 are demonstrated. The frame values are synthetic and are not
+claimed as sensor measurements; M1 waits for the two real node sensors.
 
-Two outcomes, both acceptable but they must be described differently:
-
-- **UART verified today:** run the node → gateway frame at the demo, record
-  `N,<seq>,<temp>,<hum>,<motion>,<crc>` plus ACK/retry, mark M3 and the node
-  half of E4 as done, and update the report/slides from "pending" to the
-  measured delivery rate.
-- **UART not finished today (contingency):** leave M3 pending and E4 at its
-  gateway/cloud half only. The report and slides already say "node fitted;
-  UART link not yet verified", do not claim M3, do not claim the second E4
-  point, and say so in Q&A before the marker asks. Do **not** re-run a fake
-  "24 h" label over the interrupted run.
+Contingency wording is no longer needed for the link itself; the remaining risk
+is the real sensors (M1), not the transport. Do **not** re-run a fake "24 h"
+label over the interrupted soak.
 
 After the swap, re-check the lock wiring (relay IN, common ground, lock sense
 on GPIO11) and repeat the clamp/lock-sense checks before any demo; the
@@ -118,8 +115,9 @@ physical arrangement changed, not just the code.
 - AI accuracy is not claimed as a precision/recall number; only the functional
   gate is claimed (fresh face → unlock allowed, none/stale → refuse). The model
   runs in the phone browser, not on the MCU (E7 not claimed).
-- The sensor node was not fitted during these runs; installation starts
-  2026-12-06 and the UART link is not yet verified.
+- The UART transport is verified with a link-test sender; the node has **no
+  real sensor readings yet**, so M1 is still pending. Do not present 25.0 /
+  50.0 / alternating motion as measurements.
 - `cloud_ok_pct` in the summary counts every sample (including empty ones) and
   the first hours predate the ThingSpeak key, so 73.8 % understates the live
   channel; the live check is `cloud_ok: true` in `/healthz`.

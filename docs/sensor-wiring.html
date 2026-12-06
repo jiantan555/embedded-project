@@ -444,14 +444,15 @@
   </div>
 
   <div class="card">
-    <h3>Sensor node (second board) — UART1</h3>
+    <h3>Sensor node (second board) — UART2 ↔ UART1</h3>
     <table>
-      <tr><th>Node pin</th><th>Gateway pin</th><th>Note</th></tr>
-      <tr><td><code>TX</code></td><td><code>GPIO13</code> (RX1)</td><td>cross the data lines</td></tr>
-      <tr><td><code>RX</code></td><td><code>GPIO14</code> (TX1)</td><td>gateway ACK comes back here</td></tr>
+      <tr><th>Node pin (DevKit V1)</th><th>Gateway pin</th><th>Note</th></tr>
+      <tr><td><code>G17</code> (UART2 TX)</td><td><code>GPIO13</code> (RX1, J1-19)</td><td>cross the data lines</td></tr>
+      <tr><td><code>G16</code> (UART2 RX)</td><td><code>GPIO14</code> (TX1, J1-20)</td><td>gateway ACK comes back here</td></tr>
       <tr><td><code>GND</code></td><td><code>GND</code></td><td>ground is the only shared rail</td></tr>
       <tr><td><code>3V3</code></td><td>—</td><td>power the node separately</td></tr>
     </table>
+    <p class="cap"><b>Do not use any pin labelled <code>TX</code>/<code>RX</code>/<code>TXD</code>/<code>RXD</code> on the gateway</b>: those are UART0 (GPIO43/44, the USB console). The link is on numeric pins <b>13</b> and <b>14</b>. On this 30-pin node the UART2 pins are printed <b>G17/G16</b>; its <code>TXD</code>/<code>RXD</code> are UART0 too.</p>
     <p class="cap">115200 8N1. Frame <code>N,&lt;seq&gt;,&lt;temp&gt;,&lt;hum&gt;,&lt;motion&gt;,&lt;crc8&gt;</code>; ACK <code>A,&lt;seq&gt;,&lt;crc8&gt;</code>. Menu <code>X</code> listens for 10 s; with nothing wired it prints <code>OFFLINE</code> and the gateway keeps working. <code>T</code> sends a test frame (jumper TX→RX to loop it).</p>
   </div>
 

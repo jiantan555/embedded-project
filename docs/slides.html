@@ -127,7 +127,7 @@
     </div>
     <div class="card" style="margin-top:14px">
       <h3>Scope of this build</h3>
-      <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The second board arrived on 6 Dec and is being fitted for the UART link; the gateway and cloud paths are complete and measured.</p>
+      <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The second board arrived on 6 Dec; its UART link to the gateway is verified with test frames, and real sensors are being fitted. The gateway and cloud paths are complete and measured.</p>
     </div>
     <p class="takeaway"><b>Takeaway:</b> four guarantees, each with a fail-closed rule.</p>
     <span class="num">3 / 22</span>
@@ -340,7 +340,7 @@ POST /api/v1/devices/{id}/telemetry
         <tr><td>Bad duration</td><td>Clamped to 1000–8000 ms on both relay and board.</td></tr>
         <tr><td>Power loss</td><td>Relay inactive at boot; the PIN hash survives in NVS.</td></tr>
         <tr><td>Stale face verdict</td><td>Refused; the PIN is not consumed.</td></tr>
-        <tr><td>Sensor node unplugged</td><td>Gateway marks the node offline after the timeout and keeps working (node integration pending).</td></tr>
+        <tr><td>Sensor node unplugged</td><td>Gateway marks the node offline after 10 s and keeps working; ACK resumes when replugged.</td></tr>
       </tbody>
     </table>
     <div class="card" style="margin-top:10px"><p class="small" style="margin:0"><b>Why long-poll instead of MQTT:</b> no inbound port, no broker, and a held GET returns the instant a command is queued. The demo window is 1 s; the headless image uses 20 s. Command latency is not the window size.</p></div>
@@ -403,9 +403,9 @@ POST /api/v1/devices/{id}/telemetry
     <table>
       <thead><tr><th style="width:7%">#</th><th style="width:40%">Requirement</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="warn">2 types on the gateway; node fitted 6 Dec, its 2 types pending link</span></td></tr>
+        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="warn">2 types on the gateway; node sensors being fitted (link already verified)</span></td></tr>
         <tr><td>M2</td><td>≥1 actuator controlled by the system</td><td><span class="ok">Solenoid lock via relay GPIO47</span></td></tr>
-        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="warn">Gateway receiver flashed 6 Dec; node frame pending</span></td></tr>
+        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="ok">Node→gateway UART verified 6 Dec: 8/8 frames, ACK each, 0 gaps</span></td></tr>
         <tr><td>M4</td><td>AI output controls an actuator / decision (closed loop)</td><td><span class="ok">Face verdict gates the PIN and the unlock</span></td></tr>
         <tr><td>M5</td><td>Raw data to cloud storage + dashboard</td><td><span class="ok">Live ThingSpeak channel; raw telemetry, no PIN</span></td></tr>
         <tr><td>M6</td><td>Notification system</td><td><span class="ok">Telegram: PIN, unlock, failures, tamper</span></td></tr>
@@ -413,8 +413,8 @@ POST /api/v1/devices/{id}/telemetry
         <tr><td>M8</td><td>Public repo, commits from every member</td><td><span class="ok">Public</span> · <span class="warn">4 members; ownership commits landing</span></td></tr>
       </tbody>
     </table>
-    <p class="tiny" style="margin-top:8px">ThingSpeak is live. The one open item is the node→gateway link: fitted 6 Dec, verification in progress. If it is not verified today the report keeps M1/M3 pending rather than claiming them.</p>
-    <p class="takeaway"><b>Takeaway:</b> the open item is a link to verify, not a redesign.</p>
+    <p class="tiny" style="margin-top:8px">ThingSpeak is live. The node→gateway link is verified with a link-test sender (synthetic values); the open item is now the two real node sensors, so M1 stays pending while M3 is demonstrated.</p>
+    <p class="takeaway"><b>Takeaway:</b> the transport works; the remaining item is sensors, not redesign.</p>
     <span class="num">16 / 22</span>
   </section>
 
@@ -456,12 +456,12 @@ POST /api/v1/devices/{id}/telemetry
           <li><b>Demo:</b> open the lid; serial prints <span class="mono">[door] opened</span> from the queue.</li>
         </ul>
       </div>
-      <div class="card amber">
-        <h3>E4 · Reliable communication · <span class="warn">1–2 pts</span></h3>
+      <div class="card teal">
+        <h3>E4 · Reliable communication · <span class="ok">2 pts</span></h3>
         <ul class="list small">
           <li><b>Counts:</b> ack/retry node↔gateway and store-and-forward while offline.</li>
-          <li><b>Ours:</b> command id + TTL + ack + dedupe; relay queues offline; 8-entry telemetry buffer.</li>
-          <li><b>Partial:</b> the node→gateway link has no ack/retry yet. If it is not verified by 6 Dec, we claim 1 pt and say so.</li>
+          <li><b>Ours:</b> node ACK per frame + 3 retries; command id + TTL + ack + dedupe; relay queues offline; 8-entry telemetry buffer.</li>
+          <li><b>Verified:</b> 8/8 frames ACKed, seq continuous, 0 retries; the retry path logged 3 attempts per frame when unplugged.</li>
         </ul>
       </div>
       <div class="card red">
@@ -473,7 +473,7 @@ POST /api/v1/devices/{id}/telemetry
         </ul>
       </div>
     </div>
-    <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 + E1 = 8 · E4 partial = 9 · E4 complete = 10. We prefer points we can defend to points we cannot explain.</p>
+    <p class="small" style="margin-top:8px"><b>Target:</b> E2 + E5 + E8 + E1 + E4 = 10. We prefer points we can defend to points we cannot explain.</p>
     <p class="takeaway"><b>Takeaway:</b> claim only what you can demo; name the gap before the examiner does.</p>
     <span class="num">17 / 22</span>
   </section>
@@ -537,13 +537,13 @@ POST /api/v1/devices/{id}/telemetry
     <div class="g2">
       <div class="card amber"><h3>Limits</h3><ul class="list small">
         <li>One box; the relay is single-device by design.</li>
-        <li>Node fitted 6 Dec; UART link not yet verified (M1/M3 pending).</li>
+        <li>Node UART link verified; the two real node sensors are not fitted yet (M1 pending).</li>
         <li>Face model on the phone, not the MCU (E7 not claimed).</li>
         <li>Relay runs on a laptop; no OTA, no low-power mode.</li>
         <li>Soak is 23.8 h with laptop-sleep gaps, not a clean 24 h.</li>
       </ul></div>
       <div class="card teal"><h3>Next</h3><ul class="list small">
-        <li>Verify the node→gateway frame, ACK and retry; rerun the metrics on hardware.</li>
+        <li>Fit the DHT + PIR, replace synthetic values, rerun the metrics on hardware.</li>
         <li>Repeat the latency and soak numbers with the real board.</li>
         <li>Move the relay to a small always-on gateway.</li>
         <li>If time: OTA and a low-power node (E6/E3).</li>

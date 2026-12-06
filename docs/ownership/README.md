@@ -83,23 +83,30 @@ before the other person commits.
 ## Claims we cannot defend (do not say these)
 
 - On-device AI (E7).
-- Five sensor types (until the instructor confirms the lab kit in writing).
 - An LCD user interface (not fitted).
 - Multi-device scalability at the 2–3 point level.
 - OTA or low-power (E3/E6).
 - A gap-free 24 h run. The soak measured 23.8 h with four laptop-sleep gaps
   (18.4 h); present it as an interrupted run with 652 samples.
-- Node→gateway transmission or a node ack/retry until the UART link is
-  demonstrated. If it is not verified on 6 Dec, M3 stays pending and E4 stays
-  at 1 point.
+- Five sensor types. M1 is still pending: two gateway types (LDR + MPU6050) are
+  real, the node link is verified but its two sensors are not fitted; the
+  link-test values are synthetic.
+- Node→gateway transport is now demonstrated (8/8 frames, ACK each, 0 gaps on
+  6 Dec), and E4's node ack/retry is implemented. Do not claim node **sensor
+  readings** until the DHT/PIR are fitted.
 
 ## Bench change 6 Dec 2026
 
 The bench was rearranged to fit the second board and wire the UART link, which
-ended the soak at 23.8 h. Re-check the lock wiring (relay IN on GPIO47, common
-ground, lock sense on GPIO11) and the clamp/lock-sense checks before the demo.
-If the UART link does not work today, say so first and fall back to the
-gateway/cloud demo; do not claim M3 or the second E4 point.
+ended the soak at 23.8 h. The link was then verified with the link-test sender
+(UART2 G17/G16 → gateway GPIO13/14, 8/8 frames, ACK each). Re-check the lock
+wiring (relay IN on GPIO47, common ground, lock sense on GPIO11) and the
+clamp/lock-sense checks before the demo.
+
+Wiring pitfall found on the bench: on the gateway, every pin labelled
+`TX`/`RX`/`TXD`/`RXD` is UART0 (GPIO43/44) and must not be used; the link is on
+the numeric pins **13** and **14**. On this classic DevKit V1 node, the UART2
+pins are labelled **G17/G16**, not TX2/RX2.
 
 ## Demo flow (LCD not fitted)
 
