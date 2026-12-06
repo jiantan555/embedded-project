@@ -152,6 +152,87 @@ and locks out after three failures. A command is queued, polled, executed,
 acked and recorded; a duplicate id is ignored. An unknown or failed state never
 unlocks.
 
+### 3.7 Hardware and wiring
+
+The gateway is the only board connected to the lock; the sensor node shares
+only UART and ground. There is exactly one ground node: PSU −, relay GND,
+gateway GND and node GND. The lock and the relay coil are powered from the
+external 5 V PSU, never from the board's `5V` pin.
+
+**Gateway pin map (ESP32-S3 N16R8, default `testbench` image)**
+
+| Signal | Pin | Wiring / note |
+|---|---|---|
+| Relay driver `IN` | GPIO47 | 5 V `SRD-05VDC-SL-C` module; VCC = PSU +5 V, GND = common; GPIO is **open-drain** and active low |
+| Lock feedback | GPIO11 | SARY XG-07E yellow; blue → PSU −; ISR on `CHANGE`; closed = locked; dry contact, never 5 V into it |
+| Lid / light | GPIO1 | LDR to 3V3, internal pull-up; analog lid state |
+| IMU | GPIO9 / GPIO10 | I2C SDA / SCL; MPU6050 at `0x68` |
+| Keypad | rows GPIO8/18/17/16/15, cols GPIO4/5/6/7 | ribbon J1 pins 4–12 = GPIO4/5/6/7/15/16/17/18/8; row wires run bottom-to-top |
+| Buzzer | GPIO12 | active buzzer |
+| RGB / face LED | GPIO38/39/40 and GPIO41 | status colours and face-gate indicator |
+| Node UART1 | RX GPIO13, TX GPIO14 | 115200 8N1, J1 pins 19/20 |
+| USB | native USB-JTAG | `/dev/ttyACM0`; 5 V input |
+
+**Node pin map (classic ESP32 DevKit V1, `env:node`)**
+
+| Signal | Pin | Wiring |
+|---|---|---|
+| DHT11 `DATA` | GPIO4 | VCC → 3V3, GND → GND; 10 kΩ pull-up to 3V3 if the sensor is bare |
+| PIR `OUT` | GPIO27 | VCC → VIN/5 V, GND → GND; current HC-SR501 is damaged and not fitted |
+| UART2 `TX` | GPIO17 | → gateway GPIO13 (RX1) |
+| UART2 `RX` | GPIO16 | ← gateway GPIO14 (TX1) |
+| Ground | GND | common with gateway and PSU − |
+| Onboard LED | GPIO2 | frame/status indicator |
+
+**Power and lock path**
+
+```text
+PSU +5V ──┬── relay VCC
+          └── lock red
+PSU −    ──┬── relay GND (control side)
+           ├── ESP32 GND
+           └── relay NO
+relay COM ── lock black
+relay IN  ── GPIO47 (open-drain)
+lock yellow ── GPIO11 (feedback, closed = locked)
+lock blue   ── PSU −
+1N4007 across red/black, band to +5 V
+```
+
+The relay contact is a dry switch in the lock's low side: the coil always sees
++5 V, and the relay connects the other end to 0 V. `COM` + `NO` are used so a
+power loss leaves the box locked. The 1N4007 clamps the solenoid's flyback.
+
+**UART cross-connect**
+
+```text
+node G17 (TX2) → gateway GPIO13 (RX1)
+node G16 (RX2) ← gateway GPIO14 (TX1)
+node GND       ↔ gateway GND
+115200 8N1
+```
+
+**Timing, protocol and network**
+
+- Node frame every 2 s: `N,<seq>,<temp>,<hum>,<motion>,<crc8>`; CRC-8/ATM
+  (poly `0x07`) over the body before the final comma; ACK
+  `A,<seq>,<crc8>`; 400 ms ACK timeout; up to 3 sends; gateway dedupes by
+  `seq` and marks the node offline after 10 s.
+- Gateway long-poll: 1 s window in the demo image, 20 s in the headless image;
+  every command has an id, a 60 s TTL, an ack and board-side dedupe.
+- Telemetry: 8-entry ring while the relay is unreachable; live heartbeat every
+  60 s; ThingSpeak update floor 15 s.
+- Network: gateway `192.168.1.112` on `SPJFMJ_2.4G` (2.4 GHz only); relay
+  `http://192.168.1.125:8012`; frontend `http://192.168.1.125:8011`; the runtime
+  override is stored in NVS (`W`) and falls back to `secrets.h` (`Z`).
+
+**Bench safety note.** The XG-07E label rates 500 ms energise, while the
+measured bolt needs about 900 ms to retract and 1.35 s to re-latch. The demo
+therefore uses 1400 ms and accepts the over-label risk on the bench; a
+production unit would use a lock rated for the longer pulse. The firmware still
+clamps every request to `[1000, 8000]` ms on both relay and board, and fails
+closed on any unknown state.
+
 ## 4. Implementation notes
 
 - Firmware: PlatformIO, Arduino core, ArduinoJson 6, `LiquidCrystal_I2C`,
