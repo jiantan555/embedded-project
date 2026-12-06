@@ -62,9 +62,9 @@ for mobile inference [1].
 
 The sensor node is the second board. It is the part that makes the topology a
 real node→gateway→cloud system: two sensor types on the node, two or more on
-the gateway. At the time of writing the node board is in transit; the gateway
-and cloud paths are complete and measured. [Update this paragraph when the
-node is fitted, with the measured frame rate and delivery rate.]
+the gateway. The node board arrived on 6 December 2026 and is being fitted on
+the bench; the UART link is **not yet verified**, so the node path is reported
+as pending. The gateway and cloud paths are complete and measured.
 
 ### 3.2 Gateway
 
@@ -172,21 +172,27 @@ The full procedure and the case matrix are in `docs/test-plan.md`.
 | Tamper → siren + event + Telegram | pass |
 | Wi-Fi loss → fail closed, queue flush on return | pass (bench) |
 | Cloud mirror (live ThingSpeak) | pass |
-| Sensor node unplug | pending (node in transit) |
+| Sensor node unplug | pending (node fitted 6 Dec; UART link not verified) |
 
 Quantitative results:
 
 | Metric | Method | Result |
 |---|---|---|
 | Control-path latency | admin status command → device ack, `scripts/metrics.mjs` | **11.7 ms mean**, 4.5 min, 56.2 max, n=8 (fake board, localhost) |
-| 24 h soak | `scripts/soak_test.mjs`, 30 s samples | running; [fill: success %, online %, uptime resets] |
-| Telemetry freshness | soak `telemetry_age_s` | [fill: max age] |
-| AI accuracy | 60 labelled frames from `/camera` | [fill: precision / recall] |
+| 24 h soak | `scripts/soak_test.mjs`, 30 s samples | **652 samples over 23.8 h**: 100 % requests, 99.85 % online, 0 uptime resets; ended 11 min early for the node installation |
+| Soak gaps | same CSV, inter-sample intervals | 4 laptop-sleep gaps totalling 18.4 h; the percentages cover the sampled periods, not a continuous 24 h |
+| Telemetry freshness | soak `telemetry_age_s` | ~10 s typical; 12 357 s max, measured across a sleep gap |
+| Face gate (functional) | `/camera` fresh, absent and stale cases | fresh → unlock allowed; none/stale → refused, PIN not consumed. No precision/recall claim |
 | Lock stroke | bench sweep, 6 pulses | opens ~900 ms after energise, re-latches ~1.35 s after release |
 
 The control-path number is a lower bound: it includes the relay queue, the
 poll, the fake board's handling and the ack, but not the ESP32 radio or the
 solenoid. The hardware number will be measured when the board returns.
+
+The soak window is 23.8 h of wall clock, not a clean 24 h: the laptop
+suspended four times and only ~5.4 h were actually sampled. It is reported as
+an interrupted run, and the run was stopped deliberately on 6 December when
+the bench was rearranged to fit the sensor node.
 
 ## 6. Discussion
 
@@ -205,6 +211,16 @@ boolean verdict is posted, the PIN is never stored outside the board, and the
 relay keeps no image bytes. The next step is to fit the node, run the same
 metrics on hardware, and replace the laptop relay with a small always-on
 gateway.
+
+### 6.1 Bench change and contingency (6 December 2026)
+
+The bench was rearranged on 6 December to fit the second board and wire the
+UART link, which ended the soak run at 23.8 h. If the UART link is not verified
+by the end of the day, the report keeps M3 pending and E4 at its gateway/cloud
+half only; no delivery-rate or node-ack claim is made. A pending item that is
+labelled as pending is defensible; a claimed item that cannot be demonstrated
+is not. After the swap the lock wiring and the clamp/lock-sense checks are
+repeated, because the physical arrangement changed as well as the code.
 
 ## 7. Roles, contributions and AI declaration
 

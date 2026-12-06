@@ -127,7 +127,7 @@
     </div>
     <div class="card" style="margin-top:14px">
       <h3>Scope of this build</h3>
-      <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The sensor node board is in transit; the gateway and cloud paths are complete and measured.</p>
+      <p class="small" style="margin:0">A demo system, not a shipped product: one box, one relay, one dashboard, a phone as the camera. The second board arrived on 6 Dec and is being fitted for the UART link; the gateway and cloud paths are complete and measured.</p>
     </div>
     <p class="takeaway"><b>Takeaway:</b> four guarantees, each with a fail-closed rule.</p>
     <span class="num">3 / 22</span>
@@ -403,9 +403,9 @@ POST /api/v1/devices/{id}/telemetry
     <table>
       <thead><tr><th style="width:7%">#</th><th style="width:40%">Requirement</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="warn">2 types on the gateway now; node board in transit (2 planned)</span></td></tr>
+        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="warn">2 types on the gateway; node fitted 6 Dec, its 2 types pending link</span></td></tr>
         <tr><td>M2</td><td>≥1 actuator controlled by the system</td><td><span class="ok">Solenoid lock via relay GPIO47</span></td></tr>
-        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="warn">UART link designed; node pending</span></td></tr>
+        <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="warn">UART link wired; not yet verified end-to-end</span></td></tr>
         <tr><td>M4</td><td>AI output controls an actuator / decision (closed loop)</td><td><span class="ok">Face verdict gates the PIN and the unlock</span></td></tr>
         <tr><td>M5</td><td>Raw data to cloud storage + dashboard</td><td><span class="ok">Live ThingSpeak channel; raw telemetry, no PIN</span></td></tr>
         <tr><td>M6</td><td>Notification system</td><td><span class="ok">Telegram: PIN, unlock, failures, tamper</span></td></tr>
@@ -413,8 +413,8 @@ POST /api/v1/devices/{id}/telemetry
         <tr><td>M8</td><td>Public repo, commits from every member</td><td><span class="ok">Public</span> · <span class="warn">4 members; ownership commits landing</span></td></tr>
       </tbody>
     </table>
-    <p class="tiny" style="margin-top:8px">The two open items are hardware/keys, not design: fit the node and create the ThingSpeak channel. The report marks them as pending rather than claiming them.</p>
-    <p class="takeaway"><b>Takeaway:</b> the open items are hardware and a key, not a redesign.</p>
+    <p class="tiny" style="margin-top:8px">ThingSpeak is live. The one open item is the node→gateway link: fitted 6 Dec, verification in progress. If it is not verified today the report keeps M1/M3 pending rather than claiming them.</p>
+    <p class="takeaway"><b>Takeaway:</b> the open item is a link to verify, not a redesign.</p>
     <span class="num">16 / 22</span>
   </section>
 
@@ -461,7 +461,7 @@ POST /api/v1/devices/{id}/telemetry
         <ul class="list small">
           <li><b>Counts:</b> ack/retry node↔gateway and store-and-forward while offline.</li>
           <li><b>Ours:</b> command id + TTL + ack + dedupe; relay queues offline; 8-entry telemetry buffer.</li>
-          <li><b>Partial:</b> the node→gateway link has no ack/retry yet.</li>
+          <li><b>Partial:</b> the node→gateway link has no ack/retry yet. If it is not verified by 6 Dec, we claim 1 pt and say so.</li>
         </ul>
       </div>
       <div class="card red">
@@ -485,7 +485,7 @@ POST /api/v1/devices/{id}/telemetry
     <div class="g3">
       <div class="card teal"><div class="big">11.7<span class="unit"> ms</span></div><p class="tiny">control-path latency, n=8 · 4.5 min / 56.2 max (relay/link, fake board)</p></div>
       <div class="card"><div class="big">900<span class="unit"> ms</span></div><p class="tiny">bolt opens; re-latches ~1.35 s (bench sweep)</p></div>
-      <div class="card"><div class="big">24<span class="unit"> h</span></div><p class="tiny">soak running · success %, online %, uptime resets</p></div>
+      <div class="card"><div class="big">23.8<span class="unit"> h</span></div><p class="tiny">soak, 652 samples · 0 resets · 99.85 % online · 4 sleep gaps (18.4 h)</p></div>
     </div>
     <div class="g2" style="margin-top:12px">
       <div class="card">
@@ -537,14 +537,14 @@ POST /api/v1/devices/{id}/telemetry
     <div class="g2">
       <div class="card amber"><h3>Limits</h3><ul class="list small">
         <li>One box; the relay is single-device by design.</li>
-        <li>Sensor node board in transit; M1/M3 not yet demonstrated.</li>
+        <li>Node fitted 6 Dec; UART link not yet verified (M1/M3 pending).</li>
         <li>Face model on the phone, not the MCU (E7 not claimed).</li>
         <li>Relay runs on a laptop; no OTA, no low-power mode.</li>
+        <li>Soak is 23.8 h with laptop-sleep gaps, not a clean 24 h.</li>
       </ul></div>
       <div class="card teal"><h3>Next</h3><ul class="list small">
-        <li>Fit the node and rerun the same metrics on hardware.</li>
-        <li>Create the ThingSpeak channel and show the public row.</li>
-        <li>Repeat the latency/AI/soak numbers with the real board.</li>
+        <li>Verify the node→gateway frame, ACK and retry; rerun the metrics on hardware.</li>
+        <li>Repeat the latency and soak numbers with the real board.</li>
         <li>Move the relay to a small always-on gateway.</li>
         <li>If time: OTA and a low-power node (E6/E3).</li>
       </ul></div>

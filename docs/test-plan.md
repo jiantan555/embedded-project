@@ -37,21 +37,26 @@ hardware measurements.
 | T14 | Tamper | Tilt/shock the box while armed | Siren + `tamper` event + Telegram; relay never fires | pass (bench) |
 | T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | pending |
 | T16 | Cloud mirror | One telemetry update | ThingSpeak row with the mapped fields; PIN never present | pass (live ThingSpeak) |
-| T17 | Sensor event queue | Open/close the lid while live | Serial prints `[door] opened/closed`; event reaches telemetry | rehearse (board in transit) |
+| T17 | Sensor event queue | Open/close the lid while live | Serial prints `[door] opened/closed`; event reaches telemetry | rehearse (queue done; node link pending) |
 
 ## 3. Quantitative metrics
 
 | Metric | Method | n | Result |
 |---|---|---|---|
 | Control-path latency | `scripts/metrics.mjs`: admin status command → device ack | 20 | **11.7 ms mean, 4.5 min, 56.2 max** (8-sample pre-run, fake board on localhost) |
-| Delivery / success rate | `scripts/soak_test.mjs`: sample every 30 s, 24 h | 2880 planned | running; see `data/soak-24h.summary.json` |
-| Uptime | same soak: `uptime_s` never decreases, online % of samples | 24 h | running |
-| Telemetry freshness | soak `telemetry_age_s` | 24 h | running (fake board posts every ~20 s) |
-| AI accuracy | 60 labelled frames (30 face / 30 none) from `/camera`; count TP/FP/TN/FN | 60 | fill (UI/UX owner) |
+| Delivery / success rate | `scripts/soak_test.mjs`: sample every 30 s, 24 h | 652 samples / 23.8 h | **100 % requests OK** (run finalized 2026-12-06 07:52 UTC, cut 11 min short for the node installation) |
+| Uptime | same soak: `uptime_s` never decreases, online % of samples | 652 samples | **0 uptime resets**, 99.85 % online |
+| Telemetry freshness | soak `telemetry_age_s` | 652 samples | ~10 s typical; 12 357 s max (laptop slept; see gaps below) |
+| AI accuracy | 60 labelled frames (30 face / 30 none) from `/camera`; count TP/FP/TN/FN | 60 | not measured; the face gate is verified functionally (fresh → unlock, none/stale → refuse) |
 | Lock stroke (context) | bench sweep, menu `Q` | 6 pulses | bolt opens ~900 ms after energise, re-latches ~1.35 s after release |
 
 Repeats: report mean/min/max (and p95 for latency) — that is the +1 in
 "Quantitative Metrics". The latency run above already includes min/max/p95.
+
+Soak caveat: the 23.8 h wall-clock window contains **4 gaps totalling 18.4 h**
+where the laptop suspended; only ~5.4 h were actually sampled. The percentages
+describe the sampled periods, not a continuous 24 h. Do not present it as a
+gap-free 24 h run.
 
 ## 4. Soak procedure
 
@@ -77,12 +82,39 @@ the CSV.
 | 2026-12-05 | 8-sample control latency | 100 %, 11.7 ms mean | `data/metrics-control.json` |
 | 2026-12-05 | 24 h soak started 08:03 UTC | running | `data/soak-24h.csv` |
 | 2026-12-05 | ThingSpeak live | `cloud_ok: true`, channel accepted the update | `GET /api/v1/healthz` |
+| 2026-12-06 | 24 h soak finalized at 23.8 h (07:52 UTC), stopped for the node installation | 100 % requests, 99.85 % online, 0 resets, 4 sleep gaps (18.4 h) | `data/soak-24h.summary.json` |
+| 2026-12-06 | Bench change: second board fitted for the UART link | — | this file, §6 |
 
-## 6. Known gaps (be honest in Q&A)
+## 6. Bench change 2026-12-06 — node installation
+
+The bench layout is being changed to fit the second board and wire the UART
+link (M3), which ends the soak run above. Two outcomes, both acceptable but
+they must be described differently:
+
+- **UART verified today:** run the node → gateway frame at the demo, record
+  `N,<seq>,<temp>,<hum>,<motion>,<crc>` plus ACK/retry, mark M3 and the node
+  half of E4 as done, and update the report/slides from "pending" to the
+  measured delivery rate.
+- **UART not finished today (contingency):** leave M3 pending and E4 at its
+  gateway/cloud half only. The report and slides already say "node fitted;
+  UART link not yet verified", do not claim M3, do not claim the second E4
+  point, and say so in Q&A before the marker asks. Do **not** re-run a fake
+  "24 h" label over the interrupted run.
+
+After the swap, re-check the lock wiring (relay IN, common ground, lock sense
+on GPIO11) and repeat the clamp/lock-sense checks before any demo; the
+physical arrangement changed, not just the code.
+
+## 7. Known gaps (be honest in Q&A)
 
 - The 24 h soak used the fake board, not the ESP32; it measures the relay and
-  link, not the radio or lock.
-- AI accuracy is measured on the phone browser, not on the MCU (E7 not claimed).
-- The sensor node was not fitted during these runs.
-- The first hour of the 24 h soak predates the ThingSpeak key; `cloud_ok_pct`
-  in the summary reflects that (about 96 % over a full day).
+  link, not the radio or lock. It is also a **gapped** run: 4 laptop-sleep
+  gaps totalling 18.4 h inside the 23.8 h window.
+- AI accuracy is not claimed as a precision/recall number; only the functional
+  gate is claimed (fresh face → unlock allowed, none/stale → refuse). The model
+  runs in the phone browser, not on the MCU (E7 not claimed).
+- The sensor node was not fitted during these runs; installation starts
+  2026-12-06 and the UART link is not yet verified.
+- `cloud_ok_pct` in the summary counts every sample (including empty ones) and
+  the first hours predate the ThingSpeak key, so 73.8 % understates the live
+  channel; the live check is `cloud_ok: true` in `/healthz`.

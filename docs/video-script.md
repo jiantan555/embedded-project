@@ -80,19 +80,21 @@ it returns. A missing or stale face fails closed and the PIN is not consumed."
 **Shot:** the metrics slide / test-plan table.
 
 **Narration:** "Control-path latency measured at 11.7 milliseconds mean over
-eight runs on the simulated device, and a 24-hour soak is running for uptime and
-delivery. The lock stroke was measured on the bench: about 900 milliseconds to
-open and 1.35 seconds to re-latch. Face accuracy is measured on sixty labelled
-frames."
+eight runs on the simulated device. The soak ran 23.8 hours with 652 samples,
+100 percent of requests answered and no uptime resets, but the laptop slept
+during it, so we report it as an interrupted run, not a clean 24 hours. The
+lock stroke was measured on the bench: about 900 milliseconds to open and 1.35
+seconds to re-latch."
 
 ### 4:10–4:40 — Limits and next
 
 **Shot:** the box, the boards.
 
-**Narration:** "Limits: one box, the sensor node is still in transit, the face
+**Narration:** "Limits: one box, the sensor node is fitted but its UART link
+is not verified yet, the face
 model runs on the phone rather than the MCU, and the relay runs on a laptop.
-Next: fit the node, re-run the same metrics on hardware, and move the relay to
-an always-on gateway."
+Next: verify the node link, re-run the same metrics on hardware, and move the
+relay to an always-on gateway."
 
 ### 4:40–4:50 — Close
 

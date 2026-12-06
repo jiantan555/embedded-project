@@ -87,7 +87,19 @@ before the other person commits.
 - An LCD user interface (not fitted).
 - Multi-device scalability at the 2–3 point level.
 - OTA or low-power (E3/E6).
-- 24 h uptime (until the run finishes).
+- A gap-free 24 h run. The soak measured 23.8 h with four laptop-sleep gaps
+  (18.4 h); present it as an interrupted run with 652 samples.
+- Node→gateway transmission or a node ack/retry until the UART link is
+  demonstrated. If it is not verified on 6 Dec, M3 stays pending and E4 stays
+  at 1 point.
+
+## Bench change 6 Dec 2026
+
+The bench was rearranged to fit the second board and wire the UART link, which
+ended the soak at 23.8 h. Re-check the lock wiring (relay IN on GPIO47, common
+ground, lock sense on GPIO11) and the clamp/lock-sense checks before the demo.
+If the UART link does not work today, say so first and fall back to the
+gateway/cloud demo; do not claim M3 or the second E4 point.
 
 ## Demo flow (LCD not fitted)
 
@@ -125,7 +137,7 @@ force-push, no `git add -A`.
 | When | What |
 |---|---|
 | Sat 5 Dec | Public repo ✓; each member commits their file; ThingSpeak upload; start the 24 h run; node build |
-| Sun 6 Dec | Metrics (latency, delivery, AI accuracy), report draft, slides |
+| Sun 6 Dec | Bench change: fit the node + UART link; soak finalized at 23.8 h (gapped); report draft, slides |
 | Mon 7 Dec | Video, self-assessment Q16–60 by 23:59, full rehearsal |
 | Tue 8 Dec | Final presentation; submissions by 23:59 |
 | Wed 9 Dec 06:00 | Peer evaluation (individual) |
