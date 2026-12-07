@@ -788,6 +788,49 @@ void testLcd() {
   }
   Serial.printf("[i2c] %d device(s)\n", found);
 
+  // If nothing answered, try the same chip with SDA and SCL reversed. The
+  // GY-521 header is VCC, GND, SCL, SDA, ... while most other breakouts are
+  // VCC, GND, SDA, SCL, so a habitual wiring order swaps the two data lines.
+  // The bus is open-drain, so probing the other way round is harmless and the
+  // chip answers immediately if that was the only fault.
+  if (found == 0 && sensors.i2cLock(500)) {
+    // Digital pull-down test on the two data lines only. A floating pin with
+    // the ~45k internal pull-down reads LOW; the module's 4k7 pull-up wins the
+    // divider and reads HIGH. HIGH therefore proves the wire reaches a powered
+    // pull-up, LOW proves the wire is open (or the module has no 3.3 V).
+    Wire.end();
+    pinMode(TB_LCD_SDA, INPUT_PULLDOWN);
+    pinMode(TB_LCD_SCL, INPUT_PULLDOWN);
+    pinMode(21, INPUT_PULLDOWN);  // control: a pin with nothing attached
+    delay(5);
+    const int l_sda = digitalRead(TB_LCD_SDA);
+    const int l_scl = digitalRead(TB_LCD_SCL);
+    const int l_ref = digitalRead(21);
+    pinMode(TB_LCD_SDA, INPUT);
+    pinMode(TB_LCD_SCL, INPUT);
+    pinMode(21, INPUT);
+    Serial.printf("[i2c] pulldown level SDA=%s SCL=%s | floating control GPIO21=%s\n",
+                  l_sda ? "HIGH" : "LOW", l_scl ? "HIGH" : "LOW", l_ref ? "HIGH" : "LOW");
+    if (l_ref) {
+      Serial.println("[i2c] control pin reads HIGH too -> the test is invalid, ignore it");
+    }
+
+    Wire.begin(TB_LCD_SCL, TB_LCD_SDA);
+    Wire.setTimeOut(50);
+    const bool reversed =
+        i2cPresent(BOARD_IMU_ADDR) || i2cPresent(0x69);
+    if (reversed) {
+      Serial.printf("[i2c] IMU answers with SDA=GPIO%d SCL=GPIO%d -> SDA/SCL ARE SWAPPED\n",
+                    TB_LCD_SCL, TB_LCD_SDA);
+    } else {
+      Serial.println("[i2c] silent with SDA/SCL reversed too -> not a swap");
+    }
+    Wire.end();
+    Wire.begin(TB_LCD_SDA, TB_LCD_SCL);
+    Wire.setTimeOut(50);
+    sensors.i2cUnlock();
+  }
+
   if (!initLcd()) {
     Serial.println("[lcd] not found at 0x27; check VCC/GND, SDA=9, SCL=10");
     lcdShow("LCD missing 0x27", "check SDA/SCL");
