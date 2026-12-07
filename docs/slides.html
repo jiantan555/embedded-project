@@ -106,17 +106,17 @@
 
   <!-- 1 -->
   <section class="slide on title">
-    <p class="eyebrow">Embedded System (CEDT) · Final Project 2026</p>
+    <p class="eyebrow">Embedded System (CEDT) · Final Project 2026 · Chulalongkorn University</p>
     <h1>Smart Parcel Box</h1>
     <p class="lede">A one-time PIN from Telegram, gated by a fresh face check, with an audit trail for every unlock and tamper event.</p>
     <div class="g4" style="margin-top:18px">
-      <div class="card teal"><h3>Board</h3><p class="tiny">ESP32-S3: PIN store, sensors, relay, lock</p></div>
-      <div class="card"><h3>Relay</h3><p class="tiny">Node.js: queue, ack, SQLite, Telegram, ThingSpeak</p></div>
-      <div class="card"><h3>Camera</h3><p class="tiny">Phone browser: MediaPipe face verdict</p></div>
-      <div class="card"><h3>Dashboard</h3><p class="tiny">Next.js owner console and alerts</p></div>
+      <div class="card teal"><h3>Gateway</h3><p class="tiny">ESP32-S3: PIN store, sensors, relay, lock</p></div>
+      <div class="card"><h3>Sensor Node</h3><p class="tiny">ESP32 + DHT11: temp &amp; humidity over UART</p></div>
+      <div class="card"><h3>Relay &amp; Cloud</h3><p class="tiny">Node.js queue, SQLite, Telegram, ThingSpeak</p></div>
+      <div class="card"><h3>Phone &amp; UI</h3><p class="tiny">Next.js dashboard + BlazeFace /camera</p></div>
     </div>
     <div class="card" style="margin-top:16px">
-      <p class="small" style="margin:0"><b>Group:</b> cvmy · <b>Repository:</b> <span class="mono">github.com/jiantan555/embedded-project</span> · public, 4 members<br>
+      <p class="small" style="margin:0"><b>Group:</b> cvmy · <b>Repo:</b> <span class="mono">github.com/jiantan555/embedded-project</span> · <b>ThingSpeak:</b> Channel <span class="mono">3610604</span><br>
       <b>Members:</b> Theerith Tantirodchanamate (6833126921) · Pongpanot Chantana (6833171021) · Tanapong Sirirattanapanya (6833108621) · Sirawit Kanchanakhirithamrong (6833266021)</p>
     </div>
     <span class="num">1 / 22</span>
@@ -375,30 +375,43 @@ POST /api/v1/devices/{id}/telemetry
   </section>
 
   <!-- 11 -->
-  <section class="slide">
-    <p class="eyebrow">Hardware</p>
-    <h2>ESP32-S3, relay, XG-07E</h2>
-    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:stretch">
-      <div class="card">
-        <h3>Pin map (demo image)</h3>
-        <table style="font-size:13.8px">
-          <tbody>
-            <tr><td>Relay IN</td><td class="mono">GPIO47 · open drain</td></tr>
-            <tr><td>Lock sense</td><td class="mono">GPIO11 · ISR on CHANGE</td></tr>
-            <tr><td>Lid / light</td><td class="mono">GPIO1 (LDR, internal pull-up)</td></tr>
-            <tr><td>IMU</td><td class="mono">GPIO9/10 · 0x68 (MPU6050)</td></tr>
-            <tr><td>Keypad ribbon</td><td class="mono">J1 4–12 → GPIO4/5/6/7/15/16/17/18/8</td></tr>
-            <tr><td>Siren / LEDs</td><td class="mono">GPIO12 · 38/39/40 · 41</td></tr>
-          </tbody>
-        </table>
+  <section class="slide compact">
+    <p class="eyebrow">Hardware &amp; Wiring</p>
+    <h2>ESP32-S3 gateway, ESP32 sensor node, relay &amp; XG-07E</h2>
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:stretch">
+      <div class="stack">
+        <div class="card">
+          <h3>Gateway pin map (ESP32-S3 N16R8)</h3>
+          <table style="font-size:13px">
+            <tbody>
+              <tr><td>Relay IN</td><td class="mono">GPIO47 · open-drain, active LOW</td></tr>
+              <tr><td>Lock sense</td><td class="mono">GPIO11 · ISR on CHANGE (LOW=locked)</td></tr>
+              <tr><td>Lid / light</td><td class="mono">GPIO1 (LDR, internal pull-up)</td></tr>
+              <tr><td>IMU (3.3 V)</td><td class="mono">GPIO9/10 · I2C 0x68 (MPU6050)</td></tr>
+              <tr><td>Keypad ribbon</td><td class="mono">J1 4–12 → cols 4–7, rows 8/18/17/16/15</td></tr>
+              <tr><td>Siren / LEDs</td><td class="mono">GPIO12 · 38/39/40 (RGB) · 41 (face)</td></tr>
+              <tr><td>Node UART1</td><td class="mono">RX GPIO13 / TX GPIO14 (115200 8N1)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Sensor Node pin map (ESP32 DevKit V1)</h3>
+          <table style="font-size:13px">
+            <tbody>
+              <tr><td>DHT11 DATA</td><td class="mono">GPIO4 · VCC 3.3 V + 10 kΩ pull-up</td></tr>
+              <tr><td>UART2 link</td><td class="mono">TX GPIO17 → GW 13 · RX GPIO16 ← GW 14</td></tr>
+              <tr><td>Status / PIR</td><td class="mono">GPIO2 LED · GPIO27 PIR (damaged, off)</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
       <div class="stack">
-        <div class="card"><h3>Wiring that worked</h3><p class="small mono" style="margin:0">PSU +5 V → relay VCC / lock red<br>PSU − = relay GND = ESP32 GND<br>relay IN ← GPIO47 (open drain)<br>lock yellow → GPIO11 (closed = locked)<br>1N4007 across the coil</p></div>
+        <div class="card"><h3>Power, lock &amp; UART wiring</h3><p class="small mono" style="margin:0">PSU +5 V → relay VCC &amp; lock red<br>PSU − = relay GND = NO = lock blue = GW GND = Node GND<br>relay COM → lock black · 1N4007 across red/black<br>relay IN ← GPIO47 · lock yellow → GPIO11<br>UART: Node 17→GW 13, Node 16←GW 14 (115200)</p></div>
         <div class="card"><h3>Measured</h3><p class="small" style="margin:0">Bolt opens ~900 ms after energise; re-latches ~1.35 s after release. 1200 ms is marginal; the demo uses 1400/1400/1800 ms and skips a retry until the bolt re-latches.</p></div>
-        <div class="card amber"><h3>No LCD fitted</h3><p class="small" style="margin:0">The firmware treats it as optional (<span class="mono">0x27</span> probe, <span class="mono">lcd_ok</span> gate). Menu runs on serial; PIN entry uses the phone terminal.</p></div>
+        <div class="card amber"><h3>No LCD fitted</h3><p class="small" style="margin:0">Optional (<span class="mono">0x27</span> probe, <span class="mono">lcd_ok</span> gate). Menu runs on serial; PIN entry uses the phone terminal. Never feed 5 V into GPIO9–11 or board 5V.</p></div>
       </div>
     </div>
-    <p class="takeaway"><b>Takeaway:</b> the relay is open-drain because the 5 V module only half-turns on 3.3 V.</p>
+    <p class="takeaway"><b>Takeaway:</b> single common ground across PSU, relay, gateway &amp; node; open-drain relay drive and NO+COM fail locked.</p>
     <span class="num">14 / 22</span>
   </section>
 
