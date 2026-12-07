@@ -769,6 +769,21 @@ void testLcd() {
       Serial.printf("[i2c] found 0x%02X (MPU6050)\n", BOARD_IMU_ADDR);
       found++;
     }
+    // Full-range sweep. A GY-521 with AD0 floating/high answers at 0x69, which
+    // the targeted probes above never touch; without this a healthy but
+    // mis-strapped IMU looks exactly like a missing one. Skip the ranges
+    // already reported so a device is not counted twice.
+    for (uint8_t address = 0x08; address < 0x78; address++) {
+      if ((address >= 0x20 && address < 0x28) || (address >= 0x38 && address < 0x40) ||
+          address == BOARD_IMU_ADDR) {
+        continue;
+      }
+      if (i2cPresent(address)) {
+        Serial.printf("[i2c] found 0x%02X%s\n", address,
+                      address == 0x69 ? " (MPU6050 with AD0 high?)" : "");
+        found++;
+      }
+    }
     sensors.i2cUnlock();
   }
   Serial.printf("[i2c] %d device(s)\n", found);
