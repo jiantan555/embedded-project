@@ -14,64 +14,86 @@
     font-family:Sarabun,"Segoe UI",system-ui,-apple-system,"Noto Sans Thai",sans-serif}
   .deck{position:relative;width:100vw;height:100vh;display:grid;place-items:center;overflow:hidden}
   .slide{display:none;width:min(96vw,1280px);aspect-ratio:16/9;background:var(--paper);
-    border-radius:8px;padding:34px 46px 30px;position:relative;overflow:hidden;
+    border-radius:8px;padding:36px 52px 32px;position:relative;overflow:hidden;
     box-shadow:0 20px 60px rgba(0,0,0,.45)}
   .slide.on{display:flex;flex-direction:column}
-  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);
+  .eyebrow{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);
     font-weight:700;margin:0 0 6px}
-  h1{font-size:44px;line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}
-  h2{font-size:29px;line-height:1.12;margin:0 0 8px;letter-spacing:-.015em}
-  h3{font-size:16px;margin:0 0 4px}
-  p,li{font-size:15.5px;line-height:1.4;color:var(--ink);margin:0 0 5px}
-  .lede{font-size:19px;color:var(--muted);max-width:64ch}
-  .small{font-size:13.2px;line-height:1.38;color:var(--ink)}
-  .tiny{font-size:11.5px;line-height:1.35;color:var(--muted)}
+  h1{font-size:56px;line-height:1.06;margin:0 0 12px;letter-spacing:-.02em}
+  h2{font-size:34px;line-height:1.14;margin:0 0 14px;letter-spacing:-.015em}
+  h3{font-size:19px;margin:0 0 6px}
+  p,li{font-size:18px;line-height:1.45;color:var(--ink);margin:0 0 6px}
+  .lede{font-size:22px;line-height:1.4;color:var(--muted);max-width:60ch}
+  .small{font-size:15.5px;line-height:1.42;color:var(--ink)}
+  .tiny{font-size:13.5px;line-height:1.38;color:var(--muted)}
   .mono{font-family:Consolas,"Liberation Mono",monospace}
-  .row{display:flex;gap:16px;align-items:stretch}
+  .row{display:flex;gap:18px;align-items:stretch}
   .col{flex:1;min-width:0}
-  .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-  .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  .card{background:#fff;border:1px solid var(--line);border-radius:7px;padding:11px 13px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 20px}
   .card.teal{border-color:#99f6e4;background:#f0fdfa}
   .card.amber{border-color:#fcd34d;background:#fffbeb}
   .card.red{border-color:#fca5a5;background:#fef2f2}
-  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;
+  .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;
     border-radius:999px;background:var(--teal2);color:var(--teal);margin-bottom:6px}
   .pill.red{background:#fee2e2;color:var(--red)}
   .pill.amber{background:#fef3c7;color:var(--amber)}
   .pill.gray{background:#e5e7eb;color:#374151}
-  .flow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-  .node{border:1.3px solid var(--line);background:#fff;border-radius:6px;padding:7px 9px}
-  .node b{display:block;font-size:13.5px}
-  .node span{font-size:11px;color:var(--muted)}
-  .arrow{color:var(--teal);font-size:18px;font-weight:700}
-  .big{font-size:46px;font-weight:800;letter-spacing:-.03em;color:var(--teal);line-height:1}
-  .unit{font-size:14px;color:var(--muted);font-weight:600}
-  table{border-collapse:collapse;width:100%;font-size:12.8px;line-height:1.3}
-  th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;background:#eef4f2}
+  .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .node{border:1.3px solid var(--line);background:#fff;border-radius:7px;padding:10px 14px}
+  .node b{display:block;font-size:16px}
+  .node span{font-size:13px;color:var(--muted)}
+  .arrow{color:var(--teal);font-size:22px;font-weight:700}
+  .big{font-size:54px;font-weight:800;letter-spacing:-.03em;color:var(--teal);line-height:1.05}
+  .unit{font-size:18px;color:var(--muted);font-weight:600}
+  table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.38}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;background:#eef4f2}
   .ok{color:#0f766e;font-weight:700}
   .warn{color:#b45309;font-weight:700}
   .no{color:#b91c1c;font-weight:700}
-  .fig{background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px;text-align:center}
+  .fig{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
   .fig img{width:100%;height:auto;display:block}
-  .takeaway{margin-top:auto;background:#0f4c46;color:#e8f7f4;border-radius:6px;padding:9px 12px;font-size:13.2px;line-height:1.35}
+  .takeaway{margin-top:auto;background:#0f4c46;color:#e8f7f4;border-radius:7px;padding:12px 18px;font-size:15.5px;line-height:1.38}
   .takeaway b{color:#99f6e4}
-  .code{font-family:Consolas,"Liberation Mono",monospace;font-size:11.5px;line-height:1.35;
-    background:#f4f7f6;border:1px solid #d7e3e0;border-radius:6px;padding:8px 10px;white-space:pre-wrap}
-  .foot{position:absolute;left:46px;right:46px;bottom:12px;display:flex;justify-content:space-between;
-    font-size:10.5px;color:#8aa19d}
-  .num{position:absolute;right:24px;top:14px;font-size:10.5px;color:#9db3af}
+  .code{font-family:Consolas,"Liberation Mono",monospace;font-size:14.2px;line-height:1.45;
+    background:#f4f7f6;border:1px solid #d7e3e0;border-radius:8px;padding:14px 16px;white-space:pre-wrap}
+  .foot{position:absolute;left:52px;right:52px;bottom:14px;display:flex;justify-content:space-between;
+    font-size:11.5px;color:#8aa19d}
+  .num{position:absolute;right:28px;top:18px;font-size:12px;color:#9db3af}
   .hint{position:fixed;left:14px;bottom:10px;color:#5f7a76;font-size:11px}
   .kbd{border:1px solid #2f4a46;border-bottom-width:2px;border-radius:4px;padding:1px 6px;font-family:monospace}
-  .list{margin:0;padding-left:16px}
-  .list li{margin:0 0 3px}
+  .list{margin:0;padding-left:18px}
+  .list li{margin:0 0 6px}
+  .stack{display:flex;flex-direction:column;gap:12px;justify-content:space-between}
+  .slide.compact h2{margin-bottom:10px}
+  .slide.compact h3{font-size:16.5px;margin-bottom:4px}
+  .slide.compact .small{font-size:13.6px;line-height:1.34}
+  .slide.compact .card{padding:10px 14px}
+  .slide.compact .g2,.slide.compact .g3{gap:10px 14px}
+  .slide.compact .list li{margin:0 0 3px}
+  .slide.compact table{font-size:13.6px}
+  .slide.compact th,.slide.compact td{padding:6px 8px}
+  .slide.fsm .fig{padding:6px}
+  .slide.fsm .fig img{max-height:395px;max-width:100%;width:auto;margin:0 auto}
+  .slide.fsm .card{padding:11px 15px}
+  .slide.fsm .small{font-size:14.2px;line-height:1.36}
+  .slide.dense,.slide.dense.on{padding:24px 46px 22px}
+  .slide.dense h2{font-size:27px;margin-bottom:3px}
+  .slide.dense h3{font-size:15px;margin-bottom:2px}
+  .slide.dense .small{font-size:12px;line-height:1.25}
+  .slide.dense .card{padding:7px 11px}
+  .slide.dense .g2{gap:7px 12px}
+  .slide.dense .list li{margin:0 0 2px}
+  .slide.dense .takeaway{padding:8px 13px;font-size:13px}
+  .slide.title{justify-content:center}
   @media print{
     html,body{background:#fff}
     .deck{display:block;height:auto;overflow:visible}
     .slide,.slide.on{display:flex;flex-direction:column;width:100%;height:100vh;aspect-ratio:auto;
-      box-shadow:none;border-radius:0;page-break-after:always;padding:30px 42px}
+      box-shadow:none;border-radius:0;page-break-after:always;padding:36px 52px 32px}
     .hint{display:none}
   }
   @page{size:338.67mm 190.5mm;margin:0}
@@ -81,7 +103,7 @@
 <div class="deck">
 
   <!-- 1 -->
-  <section class="slide on">
+  <section class="slide on title">
     <p class="eyebrow">Embedded System (CEDT) · Final Project 2026</p>
     <h1>Smart Parcel Box</h1>
     <p class="lede">A one-time PIN from Telegram, gated by a fresh face check, with an audit trail for every unlock and tamper event.</p>
@@ -137,14 +159,15 @@
   <section class="slide">
     <p class="eyebrow">Architecture</p>
     <h2>Node → gateway → relay → dashboard</h2>
-    <div style="display:grid;grid-template-columns:1.35fr .85fr;gap:16px;align-items:start;margin-top:4px">
-      <div class="fig"><img src="architecture.png" alt="System architecture"></div>
-      <div>
-        <div class="card"><h3>Data plane</h3><p class="small">The node sends temperature and motion over UART. The gateway owns the sensors, the PIN, the relay and the lock.</p></div>
-        <div class="card" style="margin-top:9px"><h3>Control plane</h3><p class="small">HTTPS long-poll: the relay queues a command, the board acks with the real duration, and the dashboard only shows “unlocked” after that ack.</p></div>
-        <div class="card" style="margin-top:9px"><h3>Verdict plane</h3><p class="small">The phone posts a boolean face verdict to the relay; the board reads it back and refuses the PIN if it is missing or stale.</p></div>
+    <div style="display:grid;grid-template-columns:1.25fr .95fr;gap:18px;align-items:stretch;margin-top:2px">
+      <div class="fig" style="display:flex;align-items:center;justify-content:center"><img src="architecture.png" alt="System architecture" style="max-height:465px;width:auto;max-width:100%;margin:0 auto"></div>
+      <div class="stack">
+        <div class="card"><h3>Data plane</h3><p class="small">The node sends temperature and humidity over UART (DHT11). The gateway owns the sensors, the PIN, the relay and the lock.</p></div>
+        <div class="card"><h3>Control plane</h3><p class="small">HTTPS long-poll: the relay queues a command, the board acks with the real duration, and the dashboard only shows “unlocked” after that ack.</p></div>
+        <div class="card"><h3>Verdict plane</h3><p class="small">The phone posts a boolean face verdict to the relay; the board reads it back and refuses the PIN if it is missing or stale.</p></div>
       </div>
     </div>
+    <p class="takeaway"><b>Takeaway:</b> data flows up from the node; PIN authority never leaves the gateway.</p>
     <span class="num">4 / 22</span>
   </section>
 
@@ -205,7 +228,7 @@
   </section>
 
   <!-- 6a · PIN state machine -->
-  <section class="slide">
+  <section class="slide fsm">
     <p class="eyebrow">PIN lifecycle · state machine</p>
     <h2>Five states, one hash</h2>
     <div class="fig" style="width:100%;max-width:920px;margin:0 auto;padding:4px"><img src="fsm/pin-lifecycle.svg" alt="PIN lifecycle state machine"></div>
@@ -247,7 +270,7 @@
   <section class="slide">
     <p class="eyebrow">Protocol</p>
     <h2>Commands that cannot fire twice</h2>
-    <div style="display:grid;grid-template-columns:1.15fr .85fr;gap:14px">
+    <div style="display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:stretch">
       <div class="code">GET  /api/v1/devices/{id}/commands?wait=1
 → {"command":{"id":"c_…","type":"verify_pin",
              "payload":{"pin":"******"}}}
@@ -260,17 +283,18 @@ POST /api/v1/devices/{id}/telemetry
 ← {"uptime_s":42,"rssi":-55,"door_open":false,
    "lock_engaged":true,"pin_active":true,
    "event":"heartbeat"}</div>
-      <div>
+      <div class="stack">
         <div class="card"><h3>Exactly once</h3><p class="small">Unique command id + 60 s TTL + board-side dedupe. A retry or a relay restart cannot pulse the lock twice.</p></div>
-        <div class="card" style="margin-top:9px"><h3>Honest duration</h3><p class="small">The ack carries the duration the board actually fired. The UI never invents “unlocked”.</p></div>
-        <div class="card" style="margin-top:9px"><h3>Bounded memory</h3><p class="small">Telemetry allowed fields only; an 8-entry ring buffers while offline and flushes on reconnect. Acks are not buffered — they fail closed.</p></div>
+        <div class="card"><h3>Honest duration</h3><p class="small">The ack carries the duration the board actually fired. The UI never invents “unlocked”.</p></div>
+        <div class="card"><h3>Bounded memory</h3><p class="small">Telemetry allowed fields only; an 8-entry ring buffers while offline and flushes on reconnect. Acks are not buffered — they fail closed.</p></div>
       </div>
     </div>
+    <p class="takeaway"><b>Takeaway:</b> every command is idempotent; the UI only reflects real acks.</p>
     <span class="num">9 / 22</span>
   </section>
 
   <!-- 8a · command queue state machine -->
-  <section class="slide">
+  <section class="slide fsm">
     <p class="eyebrow">Protocol · state machine</p>
     <h2>A command is a request, not a promise</h2>
     <div class="fig" style="width:100%;max-width:1100px;margin:0 auto;padding:4px"><img src="fsm/command-queue.svg" alt="Command queue state machine"></div>
@@ -312,7 +336,7 @@ POST /api/v1/devices/{id}/telemetry
   </section>
 
   <!-- 9a · camera state machine -->
-  <section class="slide">
+  <section class="slide fsm">
     <p class="eyebrow">AI gate · state machine</p>
     <h2>A verdict is a heartbeat, not a session</h2>
     <div class="fig" style="width:100%;max-width:1100px;margin:0 auto;padding:4px"><img src="fsm/camera-page.svg" alt="Camera page state machine"></div>
@@ -328,7 +352,7 @@ POST /api/v1/devices/{id}/telemetry
   </section>
 
   <!-- 10 -->
-  <section class="slide">
+  <section class="slide compact">
     <p class="eyebrow">Reliability</p>
     <h2>What happens when it breaks</h2>
     <table>
@@ -352,10 +376,10 @@ POST /api/v1/devices/{id}/telemetry
   <section class="slide">
     <p class="eyebrow">Hardware</p>
     <h2>ESP32-S3, relay, XG-07E</h2>
-    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:start">
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:stretch">
       <div class="card">
         <h3>Pin map (demo image)</h3>
-        <table style="font-size:11.6px">
+        <table style="font-size:13.8px">
           <tbody>
             <tr><td>Relay IN</td><td class="mono">GPIO47 · open drain</td></tr>
             <tr><td>Lock sense</td><td class="mono">GPIO11 · ISR on CHANGE</td></tr>
@@ -366,10 +390,10 @@ POST /api/v1/devices/{id}/telemetry
           </tbody>
         </table>
       </div>
-      <div>
+      <div class="stack">
         <div class="card"><h3>Wiring that worked</h3><p class="small mono" style="margin:0">PSU +5 V → relay VCC / lock red<br>PSU − = relay GND = ESP32 GND<br>relay IN ← GPIO47 (open drain)<br>lock yellow → GPIO11 (closed = locked)<br>1N4007 across the coil</p></div>
-        <div class="card" style="margin-top:8px"><h3>Measured</h3><p class="small" style="margin:0">Bolt opens ~900 ms after energise; re-latches ~1.35 s after release. 1200 ms is marginal; the demo uses 1400/1400/1800 ms and skips a retry until the bolt re-latches.</p></div>
-        <div class="card amber" style="margin-top:8px"><h3>No LCD fitted</h3><p class="small" style="margin:0">The firmware treats it as optional (<span class="mono">0x27</span> probe, <span class="mono">lcd_ok</span> gate). Menu runs on serial; PIN entry uses the phone terminal.</p></div>
+        <div class="card"><h3>Measured</h3><p class="small" style="margin:0">Bolt opens ~900 ms after energise; re-latches ~1.35 s after release. 1200 ms is marginal; the demo uses 1400/1400/1800 ms and skips a retry until the bolt re-latches.</p></div>
+        <div class="card amber"><h3>No LCD fitted</h3><p class="small" style="margin:0">The firmware treats it as optional (<span class="mono">0x27</span> probe, <span class="mono">lcd_ok</span> gate). Menu runs on serial; PIN entry uses the phone terminal.</p></div>
       </div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> the relay is open-drain because the 5 V module only half-turns on 3.3 V.</p>
@@ -380,16 +404,16 @@ POST /api/v1/devices/{id}/telemetry
   <section class="slide">
     <p class="eyebrow">Cloud and UI</p>
     <h2>What the owner sees</h2>
-    <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:14px;align-items:start">
+    <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:stretch">
       <div>
-        <div class="fig"><img src="thingspeak-channel.png" alt="Live ThingSpeak channel"></div>
-        <p class="tiny" style="margin-top:5px">Live channel, last &lt;1 min: node 26.2 °C in field 1; 42.0 % RH on the relay/dashboard; real gateway <span class="mono">192.168.1.112</span> → relay <span class="mono">192.168.1.125:8012</span>. No PIN, no image.</p>
+        <div class="fig"><img src="thingspeak-channel.png" alt="Live ThingSpeak channel" style="max-height:430px;width:auto;max-width:100%;margin:0 auto"></div>
+        <p class="tiny" style="margin-top:6px">Live channel, last &lt;1 min: node 26.2 °C in field 1; 42.0 % RH on the relay/dashboard; real gateway <span class="mono">192.168.1.112</span> → relay <span class="mono">192.168.1.125:8012</span>. No PIN, no image.</p>
       </div>
-      <div>
+      <div class="stack">
         <div class="card"><h3>ThingSpeak</h3><p class="small">8 numeric fields + status, 15 s floor. Node temperature is field 1; humidity is on the dashboard. No PIN, no image.</p></div>
-        <div class="card" style="margin-top:7px"><h3>Dashboard</h3><p class="small">Issue/revoke PIN, online, events, stats, face verdict, node temperature/humidity, emergency off.</p></div>
-        <div class="card" style="margin-top:7px"><h3>Telegram</h3><p class="small">PIN once, unlock, failures, tamper. The PIN is never stored.</p></div>
-        <div class="card teal" style="margin-top:7px"><h3>No display</h3><p class="small">Phone terminal + camera; serial menu. Frames stay in the phone.</p></div>
+        <div class="card"><h3>Dashboard</h3><p class="small">Issue/revoke PIN, online, events, stats, face verdict, node temperature/humidity, emergency off.</p></div>
+        <div class="card"><h3>Telegram</h3><p class="small">PIN once, unlock, failures, tamper. The PIN is never stored.</p></div>
+        <div class="card teal"><h3>No display</h3><p class="small">Phone terminal + camera; serial menu. Frames stay in the phone.</p></div>
       </div>
     </div>
     <p class="takeaway"><b>Takeaway:</b> raw data leaves the laptop; the secret does not.</p>
@@ -397,7 +421,7 @@ POST /api/v1/devices/{id}/telemetry
   </section>
 
   <!-- 13 -->
-  <section class="slide">
+  <section class="slide compact">
     <p class="eyebrow">Requirements · M1–M8</p>
     <h2>Coverage and honest gaps</h2>
     <table>
@@ -419,7 +443,7 @@ POST /api/v1/devices/{id}/telemetry
   </section>
 
   <!-- 14 -->
-  <section class="slide">
+  <section class="slide compact dense">
     <p class="eyebrow">Embedded engineering depth · II′</p>
     <h2>What we claim, what we do not</h2>
     <p class="small" style="margin-bottom:8px">Each item is <b>2 points</b> (1 if partial), capped at 10 from five items. The marker needs a demo and an explanation, so every card names the evidence and the demo.</p>
@@ -491,9 +515,9 @@ POST /api/v1/devices/{id}/telemetry
       <div class="card">
         <h3>Test matrix</h3>
         <ul class="list small">
-          <li>Pass: safe boot, command+ack, PIN issue, single use, lockout, expiry, relay-down recovery, tamper, cloud mirror.</li>
+          <li>Pass: safe boot, command+ack, PIN issue, single use, lockout, expiry, relay-down recovery, tamper, cloud mirror, node unplug (T15).</li>
+          <li>Live 7 Dec: node DHT11 (26.2 °C / 42.0 % RH) → gateway → relay → ThingSpeak (<span class="mono">cloud_ok: true</span>).</li>
           <li>Rehearse: face fresh/none/stale, clamp values, Wi-Fi loss.</li>
-          <li>Pending: sensor node unplug.</li>
         </ul>
       </div>
       <div class="card">
@@ -558,7 +582,7 @@ POST /api/v1/devices/{id}/telemetry
   <section class="slide">
     <p class="eyebrow">Backup · Q&amp;A</p>
     <h2>Questions we expect</h2>
-    <div class="g2">
+    <div class="g2" style="flex:1;align-content:space-evenly">
       <div class="card"><h3>Why not MQTT?</h3><p class="small">No inbound port or broker; a held GET delivers immediately; ack + TTL + id dedupe give the same control semantics.</p></div>
       <div class="card"><h3>What if the relay is compromised?</h3><p class="small">It holds no PIN, only hashes on the board; it can queue commands but the board still verifies locally and enforces single use.</p></div>
       <div class="card"><h3>Why is the AI on the phone?</h3><p class="small">The camera is a phone in this build. The model is allowed off-MCU; E7 is not claimed. Moving it to an ESP32-CAM is a larger project.</p></div>
@@ -566,6 +590,7 @@ POST /api/v1/devices/{id}/telemetry
       <div class="card"><h3>What happens on Wi-Fi loss?</h3><p class="small">Lock stays closed; telemetry buffers and flushes on reconnect; commands fail closed and the relay queues while the board is away.</p></div>
       <div class="card"><h3>What is the scalability story?</h3><p class="small">The protocol carries <span class="mono">device_id</span>/<span class="mono">node_id</span>, but the relay is single-device; multi-box state is out of scope and honestly stated.</p></div>
     </div>
+    <p class="takeaway"><b>Takeaway:</b> every question maps to a concrete invariant in the code and test plan.</p>
     <span class="num">21 / 22</span>
   </section>
 
@@ -573,9 +598,9 @@ POST /api/v1/devices/{id}/telemetry
   <section class="slide">
     <p class="eyebrow">Backup · demo</p>
     <h2>Seven-minute run sheet</h2>
-    <div class="g2">
+    <div class="g2" style="margin-top:4px">
       <div class="card"><h3>Before the room</h3><ul class="list small">
-        <li>Relay 8012, dashboard 8011, fake board or real board polling.</li>
+        <li>Relay 8012, dashboard 8011, real gateway polling on <span class="mono">SPJFMJ_2.4G</span>.</li>
         <li>Phone on the same network; <span class="mono">/camera</span> open and warm.</li>
         <li>Telegram chat open; one fresh PIN issued as a smoke test.</li>
         <li>Kill the old PIN; start with a clean state.</li>
@@ -589,7 +614,8 @@ POST /api/v1/devices/{id}/telemetry
         <li>6:30 limits, close, Q&amp;A.</li>
       </ul></div>
     </div>
-    <div class="card red" style="margin-top:10px"><p class="small" style="margin:0"><b>If it fails:</b> use the fake board for the dashboard, keep the camera page warm, show the recorded video segment, and state clearly which part is simulated.</p></div>
+    <div class="card red" style="margin-top:14px"><p class="small" style="margin:0"><b>If it fails:</b> use the fake board for the dashboard, keep the camera page warm, show the recorded video segment, and state clearly which part is simulated.</p></div>
+    <p class="takeaway"><b>Takeaway:</b> rehearse the fallback once so a network hiccup never stalls the demo.</p>
     <span class="num">22 / 22</span>
   </section>
 

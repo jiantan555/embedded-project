@@ -5,7 +5,7 @@ digraph architecture {
          fillcolor="#f6faf9", color="#0f766e", penwidth=1.2, margin="0.14,0.09"];
   edge  [fontname="Sarabun", fontsize=9, color="#4b6b66", arrowsize=0.7];
 
-  sensor [label="Sensor node (planned)\nESP32 · DHT22 · PIR"];
+  sensor [label="Sensor node\nESP32 · DHT11"];
   gw     [label="Gateway · ESP32-S3\nLDR · MPU6050 · keypad\nrelay · XG-07E lock\nPIN store (NVS)"];
   relay  [label="Relay · Node.js :8012\ncommand queue · ack · SQLite\nTelegram · ThingSpeak mirror"];
   dash   [label="Dashboard · Next.js :8011\nowner console"];
@@ -17,7 +17,7 @@ digraph architecture {
   sensor -> gw    [label="UART 115200"];
   gw     -> relay [label="HTTPS long-poll\ncommands · ack · telemetry"];
   relay  -> dash  [label="/relay-api"];
-  cam    -> relay [label="face verdict", style=dashed, constraint=false];
+  cam    -> relay [xlabel="face verdict\n ", style=dashed, constraint=false];
   relay  -> cloud [label="PIN once\nraw data", style=dashed, constraint=false];
 
   { rank=same; cam; relay; cloud; }
