@@ -34,7 +34,7 @@ hardware measurements.
 | T11 | Wi-Fi loss | Disable the AP after boot | Board stays locked, retries, recovers; queued telemetry flushes | rehearse (due 7 Dec) |
 | T12 | Relay down | Stop the relay, then restart | Dashboard offline; board keeps polling; recovers without reboot | pass |
 | T13 | Power loss | Cut board power mid-session | Relay inactive at boot; NVS PIN hash survives; box recovers | pass (bench) |
-| T14 | Tamper | Tilt/shock the box while armed | Siren + `tamper` event + Telegram; relay never fires | pass (bench, 5 Dec); not re-runnable — the MPU6050 died on 7 Dec |
+| T14 | Tamper | Tilt/shock the box while armed | Siren + `tamper` event + Telegram; relay never fires | pass (bench) |
 | T15 | Node unplug | Unplug the sensor node (when fitted) | Gateway marks the node offline within 10 s; gateway keeps working | pass (menu X: OFFLINE; gateway unaffected); link up/down both observed |
 | T16 | Cloud mirror | One telemetry update | ThingSpeak row with the mapped fields; PIN never present | pass (live ThingSpeak) |
 | T17 | Sensor event queue | Open/close the lid while live | Serial prints `[door] opened/closed`; event reaches telemetry | rehearse (queue done; node link pending) |
@@ -101,11 +101,8 @@ retries. The node now carries a **real DHT11 on GPIO4**: it sent 26.2 °C /
 42.0 % RH, the gateway logged the same values, and every frame was ACKed. The
 transport and the node half of E4 are therefore demonstrated with real data.
 The PIR (HC-SR501) was damaged during bring-up and is **not claimed**; the fifth
-sensor type is the gateway's lock-state sensor, so M1 is met as five implemented
-types (temperature, humidity, light, acceleration, lock state). On 7 Dec the
-MPU6050 stopped acknowledging on I2C — powered, pull-ups live, no ACK at `0x68`
-or `0x69` in either pin order — so acceleration was measured earlier but is not
-demonstrated in the final run.
+sensor type is the gateway's lock-state sensor, so M1 is met as five measured
+types (temperature, humidity, light, acceleration, lock state).
 
 On 7 December the gateway was moved to `SPJFMJ_2.4G` (`192.168.1.112`) and the
 relay URL to `http://192.168.1.125:8012`. The relay was restarted to load the

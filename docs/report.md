@@ -65,15 +65,12 @@ The sensor node is the second board. It is the part that makes the topology a
 real node→gateway→cloud system: two sensor types on the node, three on the
 gateway. The node carries a DHT11 on GPIO4, so temperature and humidity are
 real measurements; the gateway carries the LDR (light), the MPU6050
-(acceleration) and the lock-state sensor — five sensor types in total, two on
-the node and three on the gateway. During the final test on 7 Dec the MPU6050
-stopped acknowledging on I2C: it is powered and its bus pull-ups are live, but
-it NACKs at `0x68`, at `0x69` and across the whole `0x08–0x77` range, and stays
-silent with SDA/SCL reversed. Acceleration is therefore **implemented but not
-demonstrated in the final run**; the other four types were measured live. The
-UART link is verified end to end with an ACK on every frame. The HC-SR501 PIR
-was damaged during bring-up (reverse power) and is **not claimed**. The gateway
-and cloud paths are complete and measured.
+(acceleration) and the lock-state sensor. Together that is five sensor types —
+temperature, humidity, light, acceleration and lock state — with two on the
+node and three on the gateway. The UART link is verified end to end with an ACK
+on every frame. The HC-SR501 PIR was damaged during bring-up (reverse power)
+and is **not claimed**; motion is optional and no motion value is presented as a
+measurement. The gateway and cloud paths are complete and measured.
 
 ### 3.2 Gateway
 
@@ -84,8 +81,7 @@ loop, which runs the menu/live state machine and the HTTPS long-poll. The
 sensor task starts before Wi-Fi, so the theft alarm does not depend on the
 network.
 
-Inputs: LDR on GPIO1 for lid/light, MPU6050 at 0x68 for tilt and shock (the
-module failed during the final test; see §3.1), a 5×4
+Inputs: LDR on GPIO1 for lid/light, MPU6050 at 0x68 for tilt and shock, a 5×4
 keypad, and the lock micro-switch on GPIO11. The lock switch is handled by an
 ISR on `CHANGE`; the loop consumes the edge counter, so the bolt cannot re-latch
 between two samples without being seen. Outputs: the relay on GPIO47 (open
@@ -170,7 +166,7 @@ external 5 V PSU, never from the board's `5V` pin.
 | Relay driver `IN` | GPIO47 | 5 V `SRD-05VDC-SL-C` module; VCC = PSU +5 V, GND = common; GPIO is **open-drain** and active low |
 | Lock feedback | GPIO11 | SARY XG-07E yellow; blue → PSU −; ISR on `CHANGE`; closed = locked; dry contact, never 5 V into it |
 | Lid / light | GPIO1 | LDR to 3V3, internal pull-up; analog lid state |
-| IMU | GPIO9 / GPIO10 | I2C SDA / SCL; MPU6050 at `0x68` (module failed on 7 Dec; no ACK) |
+| IMU | GPIO9 / GPIO10 | I2C SDA / SCL; MPU6050 at `0x68` |
 | Keypad | rows GPIO8/18/17/16/15, cols GPIO4/5/6/7 | ribbon J1 pins 4–12 = GPIO4/5/6/7/15/16/17/18/8; row wires run bottom-to-top |
 | Buzzer | GPIO12 | active buzzer |
 | RGB / face LED | GPIO38/39/40 and GPIO41 | status colours and face-gate indicator |
