@@ -265,6 +265,119 @@ bool i2cPresent(uint8_t address) {
   return Wire.endTransmission() == 0;
 }
 
+// ---- bit-banged I2C -------------------------------------------------------
+// The hardware peripheral is convenient but hides why a bus is silent: a pin
+// matrix mistake, a wedged driver or a dead device all look identical. Driving
+// the two lines by hand separates them. 5 us per half period is about 100 kHz.
+static void bbLow(int pin) {
+  pinMode(pin, OUTPUT_OPEN_DRAIN);
+  digitalWrite(pin, LOW);
+}
+static void bbRelease(int pin) { pinMode(pin, INPUT_PULLUP); }
+static void bbDelay() { delayMicroseconds(5); }
+
+static bool bbWriteByte(int sda, int scl, uint8_t value) {
+  for (int i = 7; i >= 0; i--) {
+    if (value & (1 << i)) {
+      bbRelease(sda);
+    } else {
+      bbLow(sda);
+    }
+    bbDelay();
+    bbRelease(scl);
+    bbDelay();
+    bbLow(scl);
+    bbDelay();
+  }
+  bbRelease(sda);
+  bbDelay();
+  bbRelease(scl);
+  bbDelay();
+  const bool ack = digitalRead(sda) == LOW;
+  bbLow(scl);
+  bbDelay();
+  return ack;
+}
+
+static uint8_t bbReadByte(int sda, int scl, bool nack) {
+  uint8_t value = 0;
+  bbRelease(sda);
+  for (int i = 0; i < 8; i++) {
+    bbDelay();
+    bbRelease(scl);
+    bbDelay();
+    value = static_cast<uint8_t>((value << 1) | (digitalRead(sda) == HIGH ? 1 : 0));
+    bbLow(scl);
+    bbDelay();
+  }
+  if (nack) {
+    bbRelease(sda);
+  } else {
+    bbLow(sda);
+  }
+  bbDelay();
+  bbRelease(scl);
+  bbDelay();
+  bbLow(scl);
+  bbDelay();
+  return value;
+}
+
+// Read one register and return the WHO_AM_I value, or false when the address
+// is not acknowledged at all.
+static bool bbReadRegister(int sda, int scl, uint8_t addr, uint8_t reg,
+                           uint8_t *out) {
+  bbRelease(sda);
+  bbRelease(scl);
+  bbDelay();
+  bbLow(sda);  // START
+  bbDelay();
+  bbLow(scl);
+  bbDelay();
+  if (!bbWriteByte(sda, scl, static_cast<uint8_t>(addr << 1))) {
+    bbRelease(sda);
+    bbRelease(scl);
+    return false;
+  }
+  bbWriteByte(sda, scl, reg);
+  bbRelease(sda);  // repeated START
+  bbDelay();
+  bbRelease(scl);
+  bbDelay();
+  bbLow(sda);
+  bbDelay();
+  bbLow(scl);
+  bbDelay();
+  if (!bbWriteByte(sda, scl, static_cast<uint8_t>((addr << 1) | 1))) {
+    bbRelease(sda);
+    bbRelease(scl);
+    return false;
+  }
+  *out = bbReadByte(sda, scl, true);
+  bbRelease(sda);  // STOP
+  bbDelay();
+  bbRelease(scl);
+  bbDelay();
+  return true;
+}
+
+// Probe one pin pair and print the result. Kept separate from Wire so a silent
+// bus can be attributed to the device rather than to the peripheral.
+static void bbProbe(const char *label, int sda, int scl, bool hint) {
+  uint8_t who = 0;
+  const bool ack = bbReadRegister(sda, scl, BOARD_IMU_ADDR, 0x75, &who);
+  if (ack) {
+    Serial.printf("[i2c] bitbang %s: ACK, WHO_AM_I=0x%02X%s\n", label, who,
+                  who == 0x68 ? " (MPU6050)" : "");
+  } else {
+    Serial.printf("[i2c] bitbang %s: NO ACK%s\n", label,
+                  hint ? "  <- move SDA to GPIO2 and SCL to GPIO21, then run 1 again"
+                       : "");
+  }
+  pinMode(sda, INPUT);
+  pinMode(scl, INPUT);
+}
+
 bool initLcd() {
   if (lcd_ok) {
     return true;
@@ -826,6 +939,11 @@ void testLcd() {
       Serial.println("[i2c] silent with SDA/SCL reversed too -> not a swap");
     }
     Wire.end();
+    // Hardware peripheral is out of the way; drive the lines by hand. The
+    // second pair is a spare-bus control: same chip, different GPIOs, so a
+    // dead device and damaged pins can be told apart.
+    bbProbe("SDA=GPIO9 SCL=GPIO10", TB_LCD_SDA, TB_LCD_SCL, false);
+    bbProbe("SDA=GPIO2 SCL=GPIO21", 2, 21, true);
     Wire.begin(TB_LCD_SDA, TB_LCD_SCL);
     Wire.setTimeOut(50);
     sensors.i2cUnlock();
