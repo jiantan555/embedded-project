@@ -158,7 +158,7 @@ State Machine ของหน้ากล้องออกแบบให้ท
 
 - **E2 Interrupt-driven I/O (2 คะแนน):** จับขอบสัญญาณกลอนที่ GPIO11 ด้วย ISR แล้วส่งมาประมวลผลนอก ISR ผ่าน `pollLockEdge()`
 - **E5 Security (2 คะแนน):** ใช้ TLS + Pinned Root CA, Device Token, Admin CSRF และไม่เก็บ PIN
-- **E8 Low-level driver (2 คะแนน):** เขียน Driver คุยกับ MPU6050 ระดับ Register ผ่าน I2C เอง พร้อมเช็ก `WHO_AM_I = 0x68`
+- **E8 Low-level driver (2 คะแนน):** เขียน Driver คุยกับ MPU6050 ระดับ Register ผ่าน I2C เอง พร้อมเช็ก `WHO_AM_I = 0x68` (โมดูลตัวจริงเสียระหว่างทดสอบสุดท้ายเมื่อ 7 ธ.ค. — บัสมีไฟและ Pull-up ครบแต่ไม่ตอบ ACK โค้ดไดรเวอร์ยังอยู่ครบและอธิบายได้)
 - **E1 RTOS multitasking (2 คะแนน):** แยก Sensor task (priority 2) ส่ง Event ผ่าน FreeRTOS Queue 8 ช่องมายัง Loop มี Web task (priority 1) และใช้ I2C Mutex ป้องกันการชนกัน
 - **E4 Reliable communication (2 คะแนน):** Node ส่งเฟรมพร้อม CRC แล้วรอ ACK จาก Gateway, retry ได้ 3 ครั้ง และ Gateway ตัด seq ซ้ำให้ ฝั่ง Gateway/Cloud มี Ack/TTL/Dedupe และ Ring buffer ครบ ผลทดสอบจริงได้ 8/8 เฟรม มี ACK ทุกเฟรม ไม่มี gap และตอนถอดสายก็เห็น retry ครบ 3 ครั้งครับ
 

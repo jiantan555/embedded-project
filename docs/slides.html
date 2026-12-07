@@ -89,6 +89,8 @@
   .slide.dense .list li{margin:0 0 2px}
   .slide.dense .takeaway{padding:8px 13px;font-size:13px}
   .slide.title{justify-content:center}
+  .slide table.tall{font-size:16.5px}
+  .slide table.tall td{padding:12px 10px}
   @media print{
     html,body{background:#fff}
     .deck{display:block;height:auto;overflow:visible}
@@ -424,10 +426,10 @@ POST /api/v1/devices/{id}/telemetry
   <section class="slide compact">
     <p class="eyebrow">Requirements · M1–M8</p>
     <h2>Coverage and honest gaps</h2>
-    <table>
+    <table class="tall">
       <thead><tr><th style="width:7%">#</th><th style="width:40%">Requirement</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="ok">5 types: temp + humidity (node), light + acceleration + lock state (gateway)</span></td></tr>
+        <tr><td>M1</td><td>5 sensor types, ≥2 on node and ≥2 on gateway</td><td><span class="ok">5 types: temp + humidity (node), light + acceleration + lock state (gateway)</span><br><span class="tiny">IMU module died 7 Dec; acceleration implemented, not shown</span></td></tr>
         <tr><td>M2</td><td>≥1 actuator controlled by the system</td><td><span class="ok">Solenoid lock via relay GPIO47</span></td></tr>
         <tr><td>M3</td><td>Data transmission from sensor node to gateway</td><td><span class="ok">Real DHT11 frames 26.2 °C / 42.0 % RH, ACK each, 0 gaps</span></td></tr>
         <tr><td>M4</td><td>AI output controls an actuator / decision (closed loop)</td><td><span class="ok">Face verdict gates the PIN and the unlock</span></td></tr>
@@ -437,8 +439,8 @@ POST /api/v1/devices/{id}/telemetry
         <tr><td>M8</td><td>Public repo, commits from every member</td><td><span class="ok">Public</span> · <span class="warn">4 members; ownership commits landing</span></td></tr>
       </tbody>
     </table>
-    <p class="tiny" style="margin-top:8px">ThingSpeak is live. The node→gateway link now carries real DHT11 data (26.2 °C / 42.0 % RH); M1 uses five types including the gateway’s lock-state sensor. On 7 Dec the real gateway (192.168.1.112) reached the relay at 192.168.1.125:8012 and <span class="mono">/healthz</span> returned <span class="mono">cloud_ok: true</span>. The PIR was damaged during bring-up and is not claimed.</p>
-    <p class="takeaway"><b>Takeaway:</b> the transport and the node sensors work; the open item is a replacement PIR, not a redesign.</p>
+    <p class="tiny" style="margin-top:8px">ThingSpeak is live. The node→gateway link now carries real DHT11 data (26.2 °C / 42.0 % RH); M1 uses five types including the gateway’s lock-state sensor. On 7 Dec the real gateway (192.168.1.112) reached the relay at 192.168.1.125:8012 and <span class="mono">/healthz</span> returned <span class="mono">cloud_ok: true</span>. The PIR was damaged during bring-up and is not claimed; the MPU6050 died on 7 Dec (powered, pull-ups live, no ACK in either pin order), so acceleration is implemented but not shown.</p>
+    <p class="takeaway"><b>Takeaway:</b> the transport and the node sensors work; the open items are replacement parts (PIR, IMU), not a redesign.</p>
     <span class="num">16 / 22</span>
   </section>
 
