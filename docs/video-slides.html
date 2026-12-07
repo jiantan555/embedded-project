@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parcel Box — Video Presentation Slides</title>
+<style>
+  :root{
+    --ink:#14201f; --muted:#5b6b69; --line:#d7e3e0; --paper:#f7faf9;
+    --teal:#0f766e; --teal2:#ccfbf1; --amber:#b45309; --red:#b91c1c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0b1514;color:var(--ink);
+    font-family:Sarabun,"Segoe UI",system-ui,-apple-system,"Noto Sans Thai",sans-serif}
+  .deck{position:relative;width:100vw;height:100vh;display:grid;place-items:center;overflow:hidden}
+  .slide{display:none;width:min(96vw,1280px);aspect-ratio:16/9;background:var(--paper);
+    border-radius:8px;padding:34px 48px 30px;position:relative;overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  .slide.on{display:flex;flex-direction:column}
+  .slide.title{justify-content:center}
+  .eyebrow{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);
+    font-weight:700;margin:0 0 6px}
+  h1{font-size:56px;line-height:1.06;margin:0 0 12px;letter-spacing:-.02em}
+  h2{font-size:34px;line-height:1.12;margin:0 0 12px;letter-spacing:-.015em}
+  h3{font-size:18px;margin:0 0 5px}
+  p,li{font-size:17.5px;line-height:1.42;color:var(--ink);margin:0 0 6px}
+  .lede{font-size:21px;line-height:1.38;color:var(--muted);max-width:62ch}
+  .small{font-size:14.8px;line-height:1.38;color:var(--ink)}
+  .tiny{font-size:13px;line-height:1.34;color:var(--muted)}
+  .mono{font-family:Consolas,"Liberation Mono",monospace}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .stack{display:flex;flex-direction:column;gap:11px;justify-content:space-between}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 18px}
+  .card.teal{border-color:#99f6e4;background:#f0fdfa}
+  .card.amber{border-color:#fcd34d;background:#fffbeb}
+  .card.red{border-color:#fca5a5;background:#fef2f2}
+  .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;
+    border-radius:999px;background:var(--teal2);color:var(--teal);margin-bottom:6px}
+  .pill.amber{background:#fef3c7;color:var(--amber)}
+  .pill.gray{background:#e5e7eb;color:#374151}
+  .big{font-size:46px;font-weight:800;letter-spacing:-.03em;color:var(--teal);line-height:1.05}
+  .unit{font-size:16px;color:var(--muted);font-weight:600}
+  table{border-collapse:collapse;width:100%;font-size:13.6px;line-height:1.32}
+  th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:#eef4f2}
+  .ok{color:#0f766e;font-weight:700}
+  .warn{color:#b45309;font-weight:700}
+  .fig{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+  .fig img{width:100%;height:auto;display:block}
+  .takeaway{margin-top:auto;background:#0f4c46;color:#e8f7f4;border-radius:7px;padding:11px 18px;font-size:15.5px;line-height:1.35}
+  .takeaway b{color:#99f6e4}
+  .flow{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+  .node{border:1.3px solid var(--line);background:#fff;border-radius:7px;padding:9px 11px;flex:1;min-width:0}
+  .node b{display:block;font-size:15px;color:var(--teal)}
+  .node span{font-size:12.5px;color:var(--muted)}
+  .arrow{color:var(--teal);font-size:20px;font-weight:700}
+  .list{margin:0;padding-left:18px}
+  .list li{margin:0 0 4px}
+  .num{position:absolute;right:26px;top:16px;font-size:12px;color:#9db3af}
+  .hint{position:fixed;left:14px;bottom:10px;color:#5f7a76;font-size:11px}
+  .kbd{border:1px solid #2f4a46;border-bottom-width:2px;border-radius:4px;padding:1px 6px;font-family:monospace}
+  @page{size:338.67mm 190.5mm;margin:0}
+  @media print{
+    html,body{background:#fff}
+    .deck{display:block;height:auto;overflow:visible}
+    .slide,.slide.on{display:flex;flex-direction:column;width:100%;height:100vh;aspect-ratio:auto;
+      box-shadow:none;border-radius:0;page-break-after:always;padding:34px 48px 30px}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+<main class="deck">
+
+  <!-- 1: Title & Team -->
+  <section class="slide on title">
+    <p class="eyebrow">Embedded System (CEDT) · Final Project 2026 · Chulalongkorn University</p>
+    <h1>Smart Parcel Box</h1>
+    <p class="lede">A delivery box that opens once on a Telegram PIN, gated by a fresh face check on a phone, with hardware tamper alarm and full cloud audit trail.</p>
+
+    <div class="g4" style="margin-top:26px">
+      <div class="card teal">
+        <span class="pill">Speaker 1 · Problem &amp; Idea</span>
+        <h3>Theerith Tantirodchanamate</h3>
+        <p class="tiny mono">6833126921</p>
+        <p class="small">System Architect &amp; PM / Test Lead</p>
+      </div>
+      <div class="card">
+        <span class="pill">Speaker 2 · Overview &amp; Wiring</span>
+        <h3>Tanapong Sirirattanapanya</h3>
+        <p class="tiny mono">6833108621</p>
+        <p class="small">Sensor Node, UART &amp; Wiring</p>
+      </div>
+      <div class="card">
+        <span class="pill">Speaker 3 · Devices &amp; Flow</span>
+        <h3>Sirawit Kanchanakhirithamrong</h3>
+        <p class="tiny mono">6833266021</p>
+        <p class="small">Gateway, PIN Store &amp; Cloud</p>
+      </div>
+      <div class="card amber">
+        <span class="pill amber">Demo Operator</span>
+        <h3>Pongpanot Chantana</h3>
+        <p class="tiny mono">6833171021</p>
+        <p class="small">UI/UX, Dashboard &amp; Live Demo</p>
+      </div>
+    </div>
+
+    <p class="tiny" style="margin-top:18px">Group <span class="mono">cvmy</span> · Repo: <span class="mono">github.com/jiantan555/embedded-project</span> · ThingSpeak Channel <span class="mono">3610604</span></p>
+    <span class="num">1 / 6</span>
+  </section>
+
+  <!-- 2: Problem & Idea -->
+  <section class="slide">
+    <p class="eyebrow">01 · Problem &amp; Idea</p>
+    <h2>The last metre is unguarded</h2>
+    <div class="g2" style="margin-top:4px;flex:1;align-items:stretch">
+      <div class="stack">
+        <div class="card red">
+          <h3>The problem</h3>
+          <ul class="list small">
+            <li>Couriers leave parcels unattended in lobbies or outside doors.</li>
+            <li>Static padlocks leak codes; smart locks give no proof of who opened the box or whether someone was actually standing there.</li>
+            <li>Most IoT locks store the secret in the cloud — if the server is compromised, every box can be opened.</li>
+          </ul>
+        </div>
+        <div class="card teal">
+          <h3>Our idea</h3>
+          <p class="small" style="margin:0">Keep the <b>PIN authority on the ESP32-S3</b>, send the one-time PIN through Telegram once, require a <b>live face-presence check</b> on a phone before unlocking, and log every event to a dashboard + ThingSpeak.</p>
+        </div>
+      </div>
+
+      <div class="g2" style="gap:12px;align-content:stretch">
+        <div class="card">
+          <span class="pill">1 · Authority</span>
+          <h3>Board owns the PIN</h3>
+          <p class="small">Generated on ESP32-S3, stored as PBKDF2-SHA256 hash in NVS. Relay forwards once to Telegram and keeps no copy.</p>
+        </div>
+        <div class="card">
+          <span class="pill">2 · Closed Loop</span>
+          <h3>Face-gated unlock</h3>
+          <p class="small">Phone runs MediaPipe BlazeFace locally and sends only a boolean verdict. Missing or stale face refuses the PIN without consuming it.</p>
+        </div>
+        <div class="card">
+          <span class="pill">3 · Fail Closed</span>
+          <h3>Safe under faults</h3>
+          <p class="small">Power loss, Wi-Fi drop, relay down, or unknown state never unlock. Relay is open-drain active-low; duration clamped 1–8 s.</p>
+        </div>
+        <div class="card">
+          <span class="pill">4 · Real Hardware</span>
+          <h3>5 sensors + 1 actuator</h3>
+          <p class="small">Temp + humidity (node), light + accel/tilt + lock sense (gateway), solenoid lock, and 24/7 tamper siren.</p>
+        </div>
+      </div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> one-time Telegram PIN + live face presence + board-side authority = secure handover without cloud trust.</p>
+    <span class="num">2 / 6</span>
+  </section>
+
+  <!-- 3: Quick Overview -->
+  <section class="slide">
+    <p class="eyebrow">02 · Quick Project Overview</p>
+    <h2>Node → Gateway → Relay → Dashboard &amp; Cloud</h2>
+    <div style="display:grid;grid-template-columns:1.2fr .9fr;gap:18px;flex:1;align-items:stretch">
+      <div class="fig" style="display:flex;align-items:center;justify-content:center">
+        <img src="architecture.png" alt="System architecture" style="max-height:460px;width:auto;max-width:100%;margin:0 auto">
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h3>Data plane (UART + Telemetry)</h3>
+          <p class="small">Sensor node (ESP32 + DHT11) sends <span class="mono">N,seq,temp,hum,motion,crc8</span> every 2 s over UART1 (115200 8N1) with ACK. Gateway merges LDR, MPU6050, and lock sense.</p>
+        </div>
+        <div class="card">
+          <h3>Control plane (HTTPS long-poll)</h3>
+          <p class="small">Node.js relay (<span class="mono">:8012</span>) queues idempotent commands (TTL 60 s). Gateway polls, verifies locally, fires lock, and acks with the real duration.</p>
+        </div>
+        <div class="card">
+          <h3>Verdict plane (Phone AI)</h3>
+          <p class="small">Courier phone (<span class="mono">/camera</span>) runs BlazeFace in-browser and posts boolean presence every ~3 s. Images never leave the phone.</p>
+        </div>
+        <div class="card teal">
+          <h3>Evidence plane</h3>
+          <p class="small">Next.js dashboard (<span class="mono">:8011</span>), Telegram alerts (PIN once, unlock, tamper), and ThingSpeak channel <span class="mono">3610604</span>.</p>
+        </div>
+      </div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> clean separation of planes — telemetry flows up, commands are acked, and no PIN or image ever sits on the server.</p>
+    <span class="num">3 / 6</span>
+  </section>
+
+  <!-- 4: Device Structure & Pin Map -->
+  <section class="slide">
+    <p class="eyebrow">03 · Device Structure &amp; Pin Map</p>
+    <h2>Two ESP32 boards + relay server + phone terminal</h2>
+    <div class="g2" style="flex:1;align-items:stretch">
+      <div class="card">
+        <span class="pill">Gateway · ESP32-S3 N16R8 (default testbench)</span>
+        <table style="margin-top:4px">
+          <thead><tr><th>Peripheral</th><th>GPIO / Bus</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td>Relay IN (SRD-05VDC)</td><td class="mono">GPIO47</td><td>Open-drain, active-LOW → 5 V solenoid</td></tr>
+            <tr><td>Lock sense (XG-07E)</td><td class="mono">GPIO11</td><td>Dry switch ISR on <span class="mono">CHANGE</span> (LOW = locked)</td></tr>
+            <tr><td>Lid / Light (LDR)</td><td class="mono">GPIO1</td><td>Internal pull-up ADC; lid open/closed</td></tr>
+            <tr><td>IMU (MPU6050)</td><td class="mono">GPIO9 / 10</td><td>I2C <span class="mono">0x68</span> (3.3 V); tilt &amp; shock tamper</td></tr>
+            <tr><td>5×4 Keypad</td><td class="mono">J1 4–12</td><td>Cols <span class="mono">4–7</span>, Rows <span class="mono">8,18,17,16,15</span></td></tr>
+            <tr><td>Siren &amp; Status LEDs</td><td class="mono">12 · 38–40 · 41</td><td>Active buzzer; PIN RGB; face LED</td></tr>
+            <tr><td>Node UART1</td><td class="mono">RX13 / TX14</td><td>115200 8N1 link to Sensor Node</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <span class="pill">Sensor Node · ESP32 DevKit V1 (env:node)</span>
+          <table style="margin-top:4px">
+            <thead><tr><th>Signal</th><th>GPIO</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr><td>DHT11 DATA</td><td class="mono">GPIO4</td><td>VCC 3.3 V + 10 kΩ pull-up (26.2 °C / 42 % RH)</td></tr>
+              <tr><td>UART2 TX / RX</td><td class="mono">GPIO17 / 16</td><td>TX17 → GW 13, RX16 ← GW 14</td></tr>
+              <tr><td>Status LED</td><td class="mono">GPIO2</td><td>Blinks per ACKed frame</td></tr>
+              <tr><td>PIR (HC-SR501)</td><td class="mono">GPIO27</td><td><span class="warn">Damaged in bring-up — unplugged, not claimed</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card teal">
+          <h3>Host &amp; Phone Layer</h3>
+          <ul class="list small" style="margin-top:4px">
+            <li><b>Relay (Node.js :8012):</b> command queue, SQLite state, Telegram Bot API, ThingSpeak mirror (15 s floor).</li>
+            <li><b>Dashboard (Next.js :8011):</b> owner UI via <span class="mono">/relay-api</span>; issue/revoke PIN, live telemetry, events.</li>
+            <li><b>Courier Phone:</b> <span class="mono">/camera</span> (BlazeFace) + <span class="mono">/</span> terminal (no LCD needed).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> gateway isolates high-current lock &amp; security core; node handles environment sensing and degrades safely if unplugged.</p>
+    <span class="num">4 / 6</span>
+  </section>
+
+  <!-- 5: All Wiring Diagrams -->
+  <section class="slide">
+    <p class="eyebrow">04 · Complete Wiring Diagram</p>
+    <h2>Single common ground, external 5 V lock rail, 3.3 V sensors</h2>
+    <div class="g2" style="flex:1;align-items:stretch">
+      <!-- Left SVG: Power & Lock -->
+      <div class="card" style="display:flex;flex-direction:column">
+        <h3>1 · Power, Relay &amp; XG-07E Solenoid Lock</h3>
+        <svg viewBox="0 0 540 370" style="width:100%;height:auto;flex:1" font-family="Sarabun,sans-serif">
+          <!-- PSU -->
+          <rect x="14" y="18" width="130" height="86" rx="8" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+          <text x="79" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">External 5 V PSU</text>
+          <text x="79" y="64" text-anchor="middle" font-size="13" font-family="monospace" fill="#14201f">+5 V (2 A)</text>
+          <text x="79" y="88" text-anchor="middle" font-size="13" font-family="monospace" fill="#14201f">PSU − (GND)</text>
+
+          <!-- Relay -->
+          <rect x="200" y="18" width="160" height="142" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+          <text x="280" y="40" text-anchor="middle" font-size="14" font-weight="700" fill="#0f766e">5 V Relay Module</text>
+          <text x="212" y="64" font-size="12.5" font-family="monospace">VCC</text>
+          <text x="212" y="88" font-size="12.5" font-family="monospace">GND</text>
+          <text x="212" y="114" font-size="12.5" font-family="monospace">IN (active LOW)</text>
+          <text x="348" y="88" text-anchor="end" font-size="12.5" font-family="monospace">NO</text>
+          <text x="348" y="138" text-anchor="end" font-size="12.5" font-family="monospace">COM</text>
+
+          <!-- Lock -->
+          <rect x="405" y="18" width="122" height="175" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.6"/>
+          <text x="466" y="40" text-anchor="middle" font-size="13.5" font-weight="700" fill="#b45309">XG-07E Lock</text>
+          <text x="415" y="64" font-size="12" font-family="monospace">Red (+5 V)</text>
+          <text x="415" y="138" font-size="12" font-family="monospace">Black (coil −)</text>
+          <text x="415" y="162" font-size="12" font-family="monospace">Yellow (sense)</text>
+          <text x="415" y="182" font-size="12" font-family="monospace">Blue (GND)</text>
+
+          <!-- ESP32-S3 -->
+          <rect x="14" y="218" width="245" height="132" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.8"/>
+          <text x="136" y="242" text-anchor="middle" font-size="14" font-weight="700" fill="#0f766e">ESP32-S3 Gateway</text>
+          <text x="28" y="268" font-size="12.5" font-family="monospace">GPIO47 (open-drain)</text>
+          <text x="28" y="294" font-size="12.5" font-family="monospace">GPIO11 (INPUT_PULLUP ISR)</text>
+          <text x="28" y="320" font-size="12.5" font-family="monospace">GND (USB / common)</text>
+
+          <!-- Flyback diode note -->
+          <rect x="295" y="228" width="232" height="112" rx="8" fill="#f7faf9" stroke="#d7e3e0" stroke-width="1.4"/>
+          <text x="411" y="252" text-anchor="middle" font-size="13.5" font-weight="700" fill="#14201f">Safety &amp; Flyback</text>
+          <text x="307" y="274" font-size="12.5" fill="#14201f">• 1N4007 across Red &amp; Black</text>
+          <text x="307" y="294" font-size="12.5" fill="#14201f">  (cathode band → +5 V Red)</text>
+          <text x="307" y="314" font-size="12.5" fill="#14201f">• NO+COM: power loss stays LOCKED</text>
+          <text x="307" y="332" font-size="12.5" fill="#b91c1c" font-weight="700">• Never feed 5 V into GPIO11 or board 5V</text>
+
+          <!-- Wires: +5V -->
+          <path d="M144 60 L200 60" stroke="#b91c1c" stroke-width="2.4" fill="none"/>
+          <path d="M172 60 L172 10 L466 10 L466 18" stroke="#b91c1c" stroke-width="2.4" fill="none"/>
+          <!-- Wires: GND -->
+          <path d="M144 84 L200 84" stroke="#14201f" stroke-width="2.2" fill="none"/>
+          <path d="M158 84 L158 196 L380 196 L380 84 L360 84" stroke="#14201f" stroke-width="2.2" fill="none"/>
+          <path d="M380 178 L405 178" stroke="#14201f" stroke-width="2.2" fill="none"/>
+          <path d="M158 196 L158 208 L8 208 L8 316 L14 316" stroke="#14201f" stroke-width="2.2" fill="none"/>
+          <!-- Wire: COM -> Black -->
+          <path d="M360 134 L405 134" stroke="#0f766e" stroke-width="2.4" fill="none"/>
+          <!-- Wire: GPIO47 -> IN -->
+          <path d="M259 264 L272 264 L272 174 L184 174 L184 110 L200 110" stroke="#0f766e" stroke-width="2.2" fill="none"/>
+          <!-- Wire: Yellow -> GPIO11 -->
+          <path d="M405 158 L284 158 L284 290 L259 290" stroke="#b45309" stroke-width="2.2" fill="none"/>
+        </svg>
+      </div>
+
+      <!-- Right SVG: UART & Sensors -->
+      <div class="card" style="display:flex;flex-direction:column">
+        <h3>2 · Sensor Node UART Link &amp; 3.3 V Sensors</h3>
+        <svg viewBox="0 0 540 370" style="width:100%;height:auto;flex:1" font-family="Sarabun,sans-serif">
+          <!-- Node -->
+          <rect x="14" y="18" width="215" height="150" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+          <text x="121" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#0f766e">Sensor Node (ESP32)</text>
+          <text x="26" y="68" font-size="12.5" font-family="monospace">GPIO17 (TX2)</text>
+          <text x="26" y="96" font-size="12.5" font-family="monospace">GPIO16 (RX2)</text>
+          <text x="26" y="124" font-size="12.5" font-family="monospace">GND</text>
+          <text x="26" y="152" font-size="12.5" font-family="monospace">GPIO4  ← DHT11 DATA</text>
+
+          <!-- Gateway -->
+          <rect x="305" y="18" width="220" height="150" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.8"/>
+          <text x="415" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#0f766e">Gateway (ESP32-S3)</text>
+          <text x="317" y="68" font-size="12.5" font-family="monospace">GPIO13 (RX1)</text>
+          <text x="317" y="96" font-size="12.5" font-family="monospace">GPIO14 (TX1)</text>
+          <text x="317" y="124" font-size="12.5" font-family="monospace">GND</text>
+          <text x="317" y="152" font-size="12.5" font-family="monospace">3.3 V / GPIO9,10 / GPIO1</text>
+
+          <!-- Cross UART wires -->
+          <path d="M229 64 L305 64" stroke="#0f766e" stroke-width="2.4" fill="none"/>
+          <polygon points="300,59 308,64 300,69" fill="#0f766e"/>
+          <text x="267" y="57" text-anchor="middle" font-size="11" fill="#0f766e" font-weight="700">115200</text>
+
+          <path d="M305 92 L229 92" stroke="#b45309" stroke-width="2.4" fill="none"/>
+          <polygon points="234,87 226,92 234,97" fill="#b45309"/>
+          <text x="267" y="85" text-anchor="middle" font-size="11" fill="#b45309" font-weight="700">ACK</text>
+
+          <path d="M229 120 L305 120" stroke="#14201f" stroke-width="2.2" fill="none"/>
+
+          <!-- Bottom sensor cards -->
+          <rect x="14" y="196" width="162" height="154" rx="8" fill="#ffffff" stroke="#d7e3e0" stroke-width="1.4"/>
+          <text x="95" y="220" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f766e">DHT11 (on Node)</text>
+          <text x="26" y="246" font-size="12.5" font-family="monospace">VCC  → 3V3</text>
+          <text x="26" y="268" font-size="12.5" font-family="monospace">DATA → GPIO4</text>
+          <text x="26" y="290" font-size="12.5" font-family="monospace">GND  → GND</text>
+          <text x="26" y="316" font-size="12" fill="#5b6b69">10 kΩ pull-up to 3V3</text>
+          <text x="26" y="336" font-size="12" fill="#5b6b69">26.2 °C / 42.0 % RH</text>
+
+          <rect x="188" y="196" width="168" height="154" rx="8" fill="#ffffff" stroke="#d7e3e0" stroke-width="1.4"/>
+          <text x="272" y="220" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f766e">MPU6050 (on GW)</text>
+          <text x="200" y="246" font-size="12.5" font-family="monospace">VCC → 3V3 (NOT 5V)</text>
+          <text x="200" y="268" font-size="12.5" font-family="monospace">SDA → GPIO9</text>
+          <text x="200" y="290" font-size="12.5" font-family="monospace">SCL → GPIO10</text>
+          <text x="200" y="312" font-size="12.5" font-family="monospace">AD0 → GND (0x68)</text>
+          <text x="200" y="336" font-size="12" fill="#5b6b69">Tilt &gt;15° / Shock &gt;0.8g</text>
+
+          <rect x="368" y="196" width="157" height="154" rx="8" fill="#ffffff" stroke="#d7e3e0" stroke-width="1.4"/>
+          <text x="446" y="220" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f766e">LDR &amp; UI (on GW)</text>
+          <text x="380" y="246" font-size="12.5" font-family="monospace">LDR  → GPIO1–GND</text>
+          <text x="380" y="268" font-size="12.5" font-family="monospace">Buzz → GPIO12</text>
+          <text x="380" y="290" font-size="12.5" font-family="monospace">RGB  → 38/39/40</text>
+          <text x="380" y="312" font-size="12.5" font-family="monospace">Face → GPIO41</text>
+          <text x="380" y="336" font-size="12" fill="#5b6b69">Keypad J1 4–12</text>
+        </svg>
+      </div>
+    </div>
+    <p class="takeaway"><b>Takeaway:</b> one common ground across PSU, relay, gateway, and node; never put 5 V onto I2C (GPIO9/10) or lock sense (GPIO11).</p>
+    <span class="num">5 / 6</span>
+  </section>
+
+  <!-- 6: Live Flow & Demo Summary -->
+  <section class="slide">
+    <p class="eyebrow">05 · End-to-End Demo Flow &amp; Measured Results</p>
+    <h2>What happens in the live demo</h2>
+
+    <div class="flow" style="margin-top:4px">
+      <div class="node"><b>1 · Issue PIN</b><span>Owner clicks dashboard; GW hashes in NVS</span></div>
+      <span class="arrow">→</span>
+      <div class="node"><b>2 · Telegram</b><span>Relay forwards PIN once (no copy kept)</span></div>
+      <span class="arrow">→</span>
+      <div class="node"><b>3 · Face Gate</b><span>Phone <span class="mono">/camera</span> sends boolean verdict</span></div>
+      <span class="arrow">→</span>
+      <div class="node"><b>4 · Verify &amp; Open</b><span>GW checks hash + face, fires 1.4 s pulse</span></div>
+      <span class="arrow">→</span>
+      <div class="node"><b>5 · Audit &amp; Cloud</b><span>Ack → Dashboard + ThingSpeak + Tamper siren</span></div>
+    </div>
+
+    <div class="g4" style="margin-top:16px">
+      <div class="card teal">
+        <div class="big">11.7<span class="unit"> ms</span></div>
+        <p class="tiny">Control-path latency (mean, n=8)</p>
+      </div>
+      <div class="card">
+        <div class="big">900<span class="unit"> ms</span></div>
+        <p class="tiny">XG-07E bolt opens; re-latches ~1.35 s</p>
+      </div>
+      <div class="card">
+        <div class="big">23.8<span class="unit"> h</span></div>
+        <p class="tiny">Soak test · 652 samples · 0 resets</p>
+      </div>
+      <div class="card teal">
+        <div class="big">100<span class="unit"> %</span></div>
+        <p class="tiny">Node UART ACK (26.2 °C / 42 % RH)</p>
+      </div>
+    </div>
+
+    <div class="g2" style="margin-top:16px">
+      <div class="card">
+        <h3>Demo checks we show</h3>
+        <ul class="list small">
+          <li><b>Normal unlock:</b> Issue PIN → Telegram → Face present → Bolt opens 1.4 s → Dashboard updates on real ack.</li>
+          <li><b>Fail-closed &amp; Tamper:</b> Missing face refuses PIN without consuming it; covered lid + tilt triggers siren + Telegram.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Live endpoints</h3>
+        <ul class="list small">
+          <li><b>Relay:</b> <span class="mono">http://192.168.1.125:8012</span> (<span class="mono">/api/v1/healthz</span>)</li>
+          <li><b>Dashboard &amp; Phone:</b> <span class="mono">http://192.168.1.125:8011</span> (<span class="mono">/camera</span>)</li>
+          <li><b>ThingSpeak:</b> Channel <span class="mono">3610604</span> (temp, door, lock; zero PIN/image)</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="takeaway"><b>Ready for Demo:</b> switching now to live hardware, dashboard, phone camera, and Telegram.</p>
+    <span class="num">6 / 6</span>
+  </section>
+
+</main>
+<p class="hint">Keys: <span class="kbd">←</span> <span class="kbd">→</span> or <span class="kbd">Space</span> · <span class="kbd">P</span> print/PDF</p>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+let i = 0;
+const show = n => {
+  i = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, idx) => s.classList.toggle('on', idx === i));
+  location.hash = '#' + (i + 1);
+};
+addEventListener('keydown', e => {
+  if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+  if (e.key === 'Home') show(0);
+  if (e.key === 'End') show(slides.length - 1);
+  if (e.key.toLowerCase() === 'p') window.print();
+});
+if (location.hash) show((+location.hash.slice(1) || 1) - 1);
+</script>
+</body>
+</html>
