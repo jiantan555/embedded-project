@@ -111,11 +111,19 @@ void NodeLink::handleLine(const String &line) {
   float temp_c = 0.0f;
   float humidity = 0.0f;
   int motion = 0;
-  if (sscanf(body.c_str(), "N,%lu,%f,%f,%d", &seq, &temp_c, &humidity, &motion) != 4) {
+  int sound = 0;
+  const int parsed = sscanf(body.c_str(), "N,%lu,%f,%f,%d,%d", &seq, &temp_c, &humidity,
+                            &motion, &sound);
+  if (parsed < 4) {
     corrupt_++;
     return;
   }
+  if (parsed < 5) sound = 0;  // older node image without the microphone
   if (motion != 0 && motion != 1) {
+    corrupt_++;
+    return;
+  }
+  if (sound < 0 || sound > 3300) {
     corrupt_++;
     return;
   }
@@ -148,9 +156,10 @@ void NodeLink::handleLine(const String &line) {
   temp_c_ = temp_c;
   humidity_ = humidity;
   motion_ = motion != 0;
+  sound_ = sound;
 
-  Serial.printf("[node] seq=%lu temp=%.1f hum=%.1f motion=%d\n",
-                static_cast<unsigned long>(seq32), temp_c, humidity, motion);
+  Serial.printf("[node] seq=%lu temp=%.1f hum=%.1f motion=%d sound=%d\n",
+                static_cast<unsigned long>(seq32), temp_c, humidity, motion, sound);
   sendAck(seq32);
 }
 

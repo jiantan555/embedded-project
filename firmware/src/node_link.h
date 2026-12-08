@@ -11,8 +11,12 @@
 //
 // Frame (one line, LF terminated, ASCII):
 //
-//   N,<seq>,<temp_c>,<humidity>,<motion>,<crc8>\n
-//   N,42,27.4,61.0,0,213\n
+//   N,<seq>,<temp_c>,<humidity>,<motion>,<sound_mv>,<crc8>\n
+//   N,42,27.4,61.0,0,180,213\n
+//
+// sound_mv is the loudest peak-to-peak microphone swing in mV since the
+// previous frame (KY-037 analog output). It is optional: a node that sends
+// only four values still parses, and the gateway then reports 0.
 //
 // crc8 is CRC-8/ATM (polynomial 0x07, init 0x00) over every character before
 // the final comma, i.e. over "N,42,27.4,61.0,0". Decimal text for the CRC.
@@ -50,6 +54,8 @@ class NodeLink {
   float tempC() const { return temp_c_; }
   float humidity() const { return humidity_; }
   bool motion() const { return motion_; }
+  // Peak-to-peak microphone swing in mV (KY-037), 0 when the node omits it.
+  int sound() const { return sound_; }
   uint32_t ageMs() const;
   Stats stats() const;
 
@@ -78,4 +84,5 @@ class NodeLink {
   float temp_c_ = 0.0f;
   float humidity_ = 0.0f;
   bool motion_ = false;
+  int sound_ = 0;
 };

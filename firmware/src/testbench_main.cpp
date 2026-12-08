@@ -720,6 +720,7 @@ void reportTelemetry(const char *event) {
     doc["node_online"] = true;
     doc["node_humidity"] = node_link.humidity();
     doc["node_motion"] = node_link.motion();
+    doc["node_sound"] = node_link.sound();
     doc["node_seq"] = node_link.lastSeq();
     doc["node_delivery_pct"] = node_link.stats().delivery_pct;
   }
@@ -1413,13 +1414,13 @@ void testNodeLink() {
                 static_cast<unsigned long>(s.gaps), s.delivery_pct,
                 s.have_frame ? "last frame seen" : "no frame yet");
   if (s.have_frame) {
-    Serial.printf("[node] seq=%lu temp=%.1f hum=%.1f motion=%d\n",
+    Serial.printf("[node] seq=%lu temp=%.1f hum=%.1f motion=%d sound=%d mV\n",
                   static_cast<unsigned long>(s.last_seq), node_link.tempC(),
-                  node_link.humidity(), node_link.motion() ? 1 : 0);
+                  node_link.humidity(), node_link.motion() ? 1 : 0, node_link.sound());
   } else {
     Serial.println("[node] no frame received. Gateway is unaffected; check:");
     Serial.println("[node]   node TX -> GPIO13, node RX -> GPIO14, GND-GND only");
-    Serial.println("[node]   node baud 115200 8N1; frame N,seq,temp,hum,motion,crc8");
+    Serial.println("[node]   node baud 115200 8N1; frame N,seq,temp,hum,motion,sound,crc8");
   }
   lcdShow(s.online ? "Node online" : "Node offline", s.have_frame ? "see serial" : "optional");
 }

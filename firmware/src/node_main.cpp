@@ -18,14 +18,25 @@
 // Hold the module with the component side facing you and the pins down:
 // left = VCC, middle = OUT, right = GND. Verify with a meter before powering.
 //
-// Frame: N,<seq>,<temp>,<hum>,<motion>,<crc8>   (CRC-8/ATM over the body)
+// Sound (KY-037, optional): GND -> GND, AO -> GPIO34, VCC -> GPIO33.
+// The DevKit has a single 3V3 pin and the DHT11 already owns it, so GPIO33 is
+// driven HIGH as a 3.3 V rail for the module (it draws only a few mA: LM393,
+// electret and the indicator LED). That keeps AO inside the ADC range; a 5 V
+// supply would idle AO at 2.5 V and can swing it past 3.3 V, which would need
+// a divider before GPIO34.
+// Pin order with the mic facing you and the pins down is AO, GND, VCC, D0 on
+// most clones, so meter it first. D0 is left unconnected; the frame carries the
+// peak-to-peak swing in mV, which is a loudness reading rather than a fixed
+// digital threshold.
+//
+// Frame: N,<seq>,<temp>,<hum>,<motion>,<sound_mv>,<crc8>   (CRC-8/ATM over the body)
 // ACK:   A,<seq>,<crc8>
 //
 // Upload:  pio run -d firmware -e node -t upload
 // Monitor: pio device monitor -e node -b 115200
 //
 // Serial commands: S = pause/resume sending, R = reset counters, D = DHT read,
-// P = PIR pin diagnostic.
+// P = PIR pin diagnostic, M = 10 s sound meter.
 
 #include <Arduino.h>
 #include <DHT.h>
@@ -36,12 +47,16 @@ constexpr uint8_t NODE_UART_RX = 16;   // Serial2 RX, from gateway TX (GPIO14)
 constexpr uint8_t NODE_UART_TX = 17;   // Serial2 TX, to gateway RX (GPIO13)
 constexpr uint8_t NODE_DHT_PIN = 4;    // DHT11 DATA
 constexpr uint8_t NODE_PIR_PIN = 27;   // HC-SR501 OUT (optional)
+constexpr uint8_t NODE_SOUND_PIN = 34; // KY-037 AO (ADC1 ch6, input-only)
+constexpr uint8_t NODE_SOUND_VCC = 33; // KY-037 VCC: GPIO33 driven HIGH (3.3 V)
 constexpr uint32_t NODE_BAUD = 115200;
 constexpr uint8_t NODE_LED = 2;        // onboard LED on most DevKit V1 boards
 constexpr uint32_t FRAME_PERIOD_MS = 2000;
 constexpr uint32_t ACK_TIMEOUT_MS = 400;
 constexpr uint8_t MAX_SENDS = 3;
 constexpr uint32_t PIR_WARMUP_MS = 30000;  // HC-SR501 needs 30-60 s to settle
+constexpr uint8_t SOUND_BURST = 8;         // ADC samples per loop() pass
+constexpr int SOUND_METER_MS = 10000;      // how long the M diagnostic runs
 
 DHT dht(NODE_DHT_PIN, DHT11);
 
@@ -52,6 +67,9 @@ uint32_t retries = 0;
 uint32_t failed = 0;
 bool paused = false;
 bool pir_motion = false;
+// Loudest peak-to-peak swing (mV) seen since the last frame went out. Idle
+// electret noise sits around 20-40 mV; a hand clap or speech reaches hundreds.
+int sound_peak_mv = 0;
 bool dht_valid = false;
 float dht_temp = 0.0f;
 float dht_hum = 0.0f;
@@ -121,6 +139,93 @@ void updatePir() {
   digitalWrite(NODE_LED, pir_motion ? HIGH : LOW);
 }
 
+// KY-037 analog output idles near VCC/2 and swings with the microphone. Eight
+// calibrated ADC reads per pass cost roughly 1 ms, which keeps the 2 s frame
+// cadence intact while still catching a short clap. The frame carries the
+// loudest swing since the last send, so a 0.5 Hz frame is not a coin flip.
+void updateSound() {
+  int lo = 4096;
+  int hi = 0;
+  for (uint8_t i = 0; i < SOUND_BURST; i++) {
+    const int mv = analogReadMilliVolts(NODE_SOUND_PIN);
+    if (mv < lo) lo = mv;
+    if (mv > hi) hi = mv;
+  }
+  if (hi - lo > sound_peak_mv) {
+    sound_peak_mv = hi - lo;
+  }
+}
+
+// Menu M: live meter so the sensor can be judged without a frame round trip.
+// Menu L: which ADC pin is the microphone actually on? One pin per line with
+// its DC bias and peak-to-peak swing; the one that jumps on a clap is live.
+void printAdcScan() {
+  const uint8_t pins[] = {32, 34, 35, 36, 39};
+  pinMode(NODE_SOUND_VCC, OUTPUT);
+  digitalWrite(NODE_SOUND_VCC, HIGH);
+  Serial.printf("[scan] VCC rail GPIO%d digital=%d (1 = driven high, 0 = loaded/shorted)\n",
+                NODE_SOUND_VCC, digitalRead(NODE_SOUND_VCC));
+  Serial.println("[scan] ADC1 pins: dc = average, pp = peak-to-peak over 20 ms");
+  for (const uint8_t pin : pins) {
+    pinMode(pin, INPUT);
+    int lo = 4096;
+    int hi = 0;
+    long sum = 0;
+    int count = 0;
+    const uint32_t start = millis();
+    while (millis() - start < 20) {
+      const int mv = analogReadMilliVolts(pin);
+      if (mv < lo) lo = mv;
+      if (mv > hi) hi = mv;
+      sum += mv;
+      count++;
+    }
+    Serial.printf("[scan] GPIO%-2d dc=%4d mV pp=%3d mV\n", pin,
+                  count ? static_cast<int>(sum / count) : 0, hi - lo);
+  }
+  digitalWrite(NODE_SOUND_VCC, HIGH);  // ADC reads must not leave the rail off
+  Serial.println("[scan] the live microphone is the pin whose pp jumps when you clap");
+}
+
+void printSoundDiagnostic() {
+  Serial.printf("[sound] KY-037 AO=GPIO%d, %d s meter (pp mV, DC bias)\n",
+                NODE_SOUND_PIN, SOUND_METER_MS / 1000);
+  const uint32_t start = millis();
+  int loudest = 0;
+  int dc_min = 4096;
+  int dc_max = 0;
+  while (millis() - start < SOUND_METER_MS) {
+    const uint32_t window = millis();
+    int lo = 4096;
+    int hi = 0;
+    long sum = 0;
+    int count = 0;
+    while (millis() - window < 20) {
+      const int mv = analogReadMilliVolts(NODE_SOUND_PIN);
+      if (mv < lo) lo = mv;
+      if (mv > hi) hi = mv;
+      sum += mv;
+      count++;
+    }
+    const int pp = hi - lo;
+    const int avg = count ? static_cast<int>(sum / count) : 0;
+    if (pp > loudest) loudest = pp;
+    if (avg < dc_min) dc_min = avg;
+    if (avg > dc_max) dc_max = avg;
+    const int bars = pp / 20;
+    String meter;
+    for (int i = 0; i < bars && i < 50; i++) {
+      meter += '#';
+    }
+    Serial.printf("[sound] %4d mV dc=%4d |%-50s|\n", pp, avg, meter.c_str());
+  }
+  // The DC bias varies by clone (this one sits near 165 mV, others near
+  // VCC/2), so peak-to-peak is the reading that means something: idle noise
+  // stays at 10-40 mV and a clap or speech nearby jumps into the hundreds.
+  Serial.printf("[sound] loudest %d mV, dc %d-%d mV; idle pp is 10-40, a nearby clap is 100+\n",
+                loudest, dc_min, dc_max);
+}
+
 void updateDht() {
   const float t = dht.readTemperature();
   const float h = dht.readHumidity();
@@ -144,11 +249,14 @@ void printDht() {
 void sendFrame() {
   seq++;
   const int motion = pir_motion ? 1 : 0;
+  const int soundFrame = sound_peak_mv;
   const float temp = dht_valid ? dht_temp : 0.0f;
   const float hum = dht_valid ? dht_hum : 0.0f;
   const String body = "N," + String(seq) + "," + String(temp, 1) + "," +
-                      String(hum, 1) + "," + String(motion);
+                      String(hum, 1) + "," + String(motion) + "," +
+                      String(soundFrame);
   const uint8_t crc = crc8(body.c_str(), body.length());
+  sound_peak_mv = 0;  // next frame reports the next interval only
 
   bool ok = false;
   for (uint8_t attempt = 1; attempt <= MAX_SENDS && !ok; attempt++) {
@@ -168,8 +276,8 @@ void sendFrame() {
     Serial.printf("[node] seq %lu FAILED after %u sends (check gateway menu X)\n",
                   static_cast<unsigned long>(seq), MAX_SENDS);
   } else {
-    Serial.printf("[node] seq=%lu acked temp=%.1f hum=%.1f motion=%d%s  sent=%lu acked=%lu retries=%lu failed=%lu\n",
-                  static_cast<unsigned long>(seq), temp, hum, motion,
+    Serial.printf("[node] seq=%lu acked temp=%.1f hum=%.1f motion=%d sound=%d%s  sent=%lu acked=%lu retries=%lu failed=%lu\n",
+                  static_cast<unsigned long>(seq), temp, hum, motion, soundFrame,
                   dht_valid ? "" : " [DHT not ready]",
                   static_cast<unsigned long>(sends), static_cast<unsigned long>(acked),
                   static_cast<unsigned long>(retries), static_cast<unsigned long>(failed));
@@ -210,6 +318,10 @@ void handleConsole() {
       printPirDiagnostic();
     } else if (c == 'D' || c == 'd') {
       printDht();
+    } else if (c == 'M' || c == 'm') {
+      printSoundDiagnostic();
+    } else if (c == 'L' || c == 'l') {
+      printAdcScan();
     }
   }
 }
@@ -220,6 +332,10 @@ void setup() {
   pinMode(NODE_LED, OUTPUT);
   digitalWrite(NODE_LED, LOW);
   pinMode(NODE_PIR_PIN, INPUT_PULLDOWN);
+  pinMode(NODE_SOUND_PIN, INPUT);  // ADC input, driven by the module
+  pinMode(NODE_SOUND_VCC, OUTPUT); // module supply: GPIO33 as a 3.3 V rail
+  digitalWrite(NODE_SOUND_VCC, HIGH);
+  analogReadResolution(12);
   boot_ms = millis();
   Serial.begin(115200);  // CP2102 USB console (UART0)
   delay(300);
@@ -233,13 +349,16 @@ void setup() {
   Serial.printf("[node] DHT11 DATA=GPIO%d (VCC=3V3, GND=GND)\n", NODE_DHT_PIN);
   Serial.printf("[node] PIR OUT=GPIO%d (optional; current module not fitted)\n",
                 NODE_PIR_PIN);
+  Serial.printf("[node] KY-037 AO=GPIO%d VCC=GPIO%d (GPIO rail keeps AO inside the ADC range)\n",
+                NODE_SOUND_PIN, NODE_SOUND_VCC);
   Serial.println("[node] wire TX2(17) -> gateway GPIO13, RX2(16) <- gateway GPIO14, GND-GND");
-  Serial.println("[node] S pauses, R resets, D = DHT read, P = PIR diagnostic");
+  Serial.println("[node] S pauses, R resets, D = DHT read, P = PIR diagnostic, M = sound meter, L = ADC scan");
 }
 
 void loop() {
   handleConsole();
   updatePir();
+  updateSound();
   if (paused) {
     delay(50);
     return;
